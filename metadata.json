@@ -1,0 +1,6 @@
+{
+  "name": "墨简排版",
+  "description": "专为微信公众号打造的实时 Markdown 排版与一键复制工具，内置多款刊物级主题、外链转脚注与微信内联样式引擎。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
