@@ -1,8 +1,12 @@
 import { useRef, useState } from 'react';
 import {
+  AlertCircle,
   Bold,
+  CheckCircle2,
   ChevronDown,
+  ChevronUp,
   Code2,
+  CornerDownRight,
   FileUp,
   Heading1,
   Heading2,
@@ -16,14 +20,17 @@ import {
   Quote,
   Table,
   Trash2,
+  X,
 } from 'lucide-react';
 import { WECHAT_SNIPPETS } from '../data/templates';
 import { ArticleMeta, ArticleStats } from '../types/editor';
 import { isSupportedMarkdownFile, parseImportedMarkdown } from '../utils/markdownImport';
+import { TypographyAdviceItem, TypographyAdviceReport } from '../utils/typographyAdvice';
 
 interface EditorPaneProps {
   markdown: string;
   stats: ArticleStats;
+  advice: TypographyAdviceReport;
   savedNotice: string;
   onChange: (nextMarkdown: string) => void;
   onImportMarkdown: (
@@ -38,6 +45,7 @@ interface EditorPaneProps {
 export function EditorPane({
   markdown,
   stats,
+  advice,
   savedNotice,
   onChange,
   onImportMarkdown,
@@ -47,8 +55,25 @@ export function EditorPane({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [snippetsOpen, setSnippetsOpen] = useState(false);
+  const [adviceOpen, setAdviceOpen] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [importError, setImportError] = useState('');
+
+  const handleJumpToIssue = (issue: TypographyAdviceItem) => {
+    const el = textareaRef.current;
+    if (!el || issue.startOffset === undefined || issue.endOffset === undefined) {
+      setAdviceOpen(false);
+      return;
+    }
+    el.focus();
+    el.setSelectionRange(issue.startOffset, issue.endOffset);
+    // Approximate scroll position based on line number so the highlighted paragraph is visible
+    if (issue.lineNumber) {
+      const approxLineHeight = 25;
+      el.scrollTop = Math.max(0, (issue.lineNumber - 3) * approxLineHeight);
+    }
+    setAdviceOpen(false);
+  };
 
   const handleMarkdownFile = async (file: File) => {
     if (!isSupportedMarkdownFile(file.name, file.type)) {
@@ -399,27 +424,151 @@ export function EditorPane({
         )}
       </div>
 
-      {/* Quiet unboxed metrics bar */}
-      <footer className="h-9 shrink-0 px-5 border-t border-zinc-200/80 bg-zinc-50/70 flex items-center justify-between text-xs text-zinc-500">
-        <div
-          className="flex items-center gap-2 tabular-nums whitespace-nowrap overflow-hidden text-ellipsis"
-          data-testid="article-stats"
-        >
-          <span>{stats.totalChars.toLocaleString('zh-CN')} 字</span>
-          <span aria-hidden="true">·</span>
-          <span>约 {stats.readingMinutes} 分钟阅读</span>
-          <span aria-hidden="true">·</span>
-          <span>{stats.imageCount} 张图</span>
-          <span aria-hidden="true">·</span>
-          <span>{stats.linkCount} 处外链</span>
+      {/* Quiet status bar with deterministic typography optimization advice */}
+      <footer className="relative shrink-0 border-t border-zinc-200/80 bg-zinc-50/70 text-xs text-zinc-500">
+        {adviceOpen && (
+          <div
+            data-testid="typography-advice-popover"
+            role="region"
+            aria-label="排版优化建议详情"
+            className="absolute bottom-full left-3 right-3 mb-1.5 z-30 bg-white border border-zinc-200 rounded-xl shadow-lg overflow-hidden"
+          >
+            <div className="px-4 py-2.5 border-b border-zinc-100 flex items-center justify-between gap-2 bg-zinc-50/60">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-zinc-900">排版统计与优化建议</p>
+                <p className="text-[11px] text-zinc-500 tabular-nums mt-0.5">
+                  共 {advice.paragraphCount} 段 · 均长 {advice.avgParagraphLength} 字 · 最长{' '}
+                  {advice.longestParagraphLength} 字
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdviceOpen(false)}
+                aria-label="关闭排版建议"
+                className="w-6 h-6 inline-flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {advice.issues.length === 0 ? (
+              <div className="px-4 py-3 text-xs text-zinc-600 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                <span>当前正文段落长度与标点停顿均衡，适合微信移动端连续阅读。</span>
+              </div>
+            ) : (
+              <ul className="max-h-56 overflow-y-auto studio-scroll divide-y divide-zinc-100">
+                {advice.issues.map((item) => {
+                  const canJump = item.startOffset !== undefined && item.endOffset !== undefined;
+                  return (
+                    <li key={item.id}>
+                      {canJump ? (
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToIssue(item)}
+                          className="w-full text-left px-4 py-2.5 hover:bg-amber-50/60 transition-colors cursor-pointer group"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-zinc-900">
+                              {item.shortLabel}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 text-[11px] text-amber-700 opacity-80 group-hover:opacity-100 shrink-0">
+                              <CornerDownRight className="w-3 h-3" aria-hidden="true" />
+                              定位段落
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed">
+                            {item.detail}
+                          </p>
+                          {item.excerpt && (
+                            <p className="text-[11px] text-zinc-400 mt-1 truncate font-code">
+                              「{item.excerpt}」
+                            </p>
+                          )}
+                        </button>
+                      ) : (
+                        <div className="px-4 py-2.5">
+                          <span className="text-xs font-medium text-zinc-900">
+                            {item.shortLabel}
+                          </span>
+                          <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed">
+                            {item.detail}
+                          </p>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {advice.issues.length > 0 && (
+          <div
+            data-testid="typography-advice-bar"
+            role="status"
+            aria-live="polite"
+            className="h-8 px-4 border-b border-amber-200/70 bg-amber-50/80 flex items-center justify-between gap-2 text-amber-900"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+              <span className="truncate font-medium">排版提示：{advice.summaryText}</span>
+            </div>
+            <button
+              type="button"
+              data-testid="typography-advice-toggle"
+              aria-expanded={adviceOpen}
+              onClick={() => setAdviceOpen((prev) => !prev)}
+              className="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-800 hover:text-amber-950 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>详情 ({advice.issues.length})</span>
+              {adviceOpen ? (
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        )}
+
+        <div className="h-9 px-4 flex items-center justify-between gap-2">
+          <div
+            className="flex items-center gap-2 tabular-nums whitespace-nowrap overflow-hidden text-ellipsis min-w-0"
+            data-testid="article-stats"
+          >
+            <span>{stats.totalChars.toLocaleString('zh-CN')} 字</span>
+            <span aria-hidden="true">·</span>
+            <span>约 {stats.readingMinutes} 分钟阅读</span>
+            <span aria-hidden="true">·</span>
+            <span>{stats.imageCount} 张图</span>
+            <span aria-hidden="true">·</span>
+            <span>{stats.linkCount} 处外链</span>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {advice.issues.length === 0 && advice.paragraphCount > 0 && (
+              <button
+                type="button"
+                data-testid="typography-advice-toggle"
+                aria-expanded={adviceOpen}
+                onClick={() => setAdviceOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 whitespace-nowrap cursor-pointer"
+                title="点击查看段落长度统计"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>排版良好</span>
+              </button>
+            )}
+            <span
+              data-testid="saved-notice"
+              className="text-zinc-400 whitespace-nowrap shrink-0 truncate max-w-[160px]"
+              title={savedNotice}
+            >
+              {savedNotice}
+            </span>
+          </div>
         </div>
-        <span
-          data-testid="saved-notice"
-          className="text-zinc-400 whitespace-nowrap shrink-0 ml-2 truncate max-w-[180px]"
-          title={savedNotice}
-        >
-          {savedNotice}
-        </span>
       </footer>
     </section>
   );

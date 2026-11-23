@@ -21,6 +21,7 @@ import {
   TypographySettings,
 } from './types/editor';
 import { copyHtmlToWeChat } from './utils/clipboard';
+import { analyzeTypographyAdvice } from './utils/typographyAdvice';
 import {
   computeArticleStats,
   extractTitleFromMarkdown,
@@ -147,6 +148,7 @@ export default function App() {
   );
 
   const stats = useMemo(() => computeArticleStats(markdown), [markdown]);
+  const typographyAdvice = useMemo(() => analyzeTypographyAdvice(markdown), [markdown]);
 
   const handleMarkdownChange = useCallback((next: string) => {
     if (noticeTimerRef.current !== null) {
@@ -355,6 +357,7 @@ export default function App() {
           <EditorPane
             markdown={markdown}
             stats={stats}
+            advice={typographyAdvice}
             savedNotice={savedNotice}
             onChange={handleMarkdownChange}
             onImportMarkdown={handleImportMarkdown}
