@@ -13,13 +13,16 @@ export function PasteGuideModal({ open, onClose }: PasteGuideModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="guide-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-zinc-950/45 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white border border-zinc-200 rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
+      <div className="bg-white border border-zinc-200 rounded-t-2xl sm:rounded-2xl shadow-xl w-full max-w-lg max-h-[88dvh] flex flex-col overflow-hidden pb-safe">
+        <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-zinc-300" />
+        </div>
+        <div className="px-5 sm:px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
           <h2 id="guide-modal-title" className="text-base font-bold text-zinc-900">
             粘贴到微信公众号编辑器指引
           </h2>

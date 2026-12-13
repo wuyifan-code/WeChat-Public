@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Code2, Eye, FileEdit, LayoutTemplate, Palette } from 'lucide-react';
+import { AndroidAppModal } from './components/AndroidAppModal';
+import { BackupModal } from './components/BackupModal';
 import { CloneStyleModal } from './components/CloneStyleModal';
 import { EditorPane } from './components/EditorPane';
 import { ImageInsertModal } from './components/ImageInsertModal';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { MobileToolSheet } from './components/MobileToolSheet';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { PasteGuideModal } from './components/PasteGuideModal';
 import { PreviewPane } from './components/PreviewPane';
 import { SourceCodeModal } from './components/SourceCodeModal';
@@ -11,6 +15,7 @@ import { TemplatesModal } from './components/TemplatesModal';
 import { TopBar } from './components/TopBar';
 import { ARTICLE_TEMPLATES } from './data/templates';
 import { DEFAULT_TYPOGRAPHY_SETTINGS, getThemeById } from './data/themes';
+import { usePWAInstall, useVirtualKeyboard } from './hooks/usePWAInstall';
 import {
   ArticleMeta,
   ArticleTemplate,
@@ -21,6 +26,18 @@ import {
   TypographySettings,
 } from './types/editor';
 import { copyHtmlToWeChat } from './utils/clipboard';
+import {
+  BackupReason,
+  createBackupSnapshot,
+  DraftBackupSnapshot,
+  findRecoverableBackup,
+  loadAllDraftBackups,
+  persistDraftBackup,
+  persistDraftBackupSync,
+  removeDraftBackup,
+  shouldRecordBackup,
+} from './utils/draftBackup';
+import { normalizeMarkdownPunctuation } from './utils/punctuation';
 import { analyzeTypographyAdvice } from './utils/typographyAdvice';
 import {
   computeArticleStats,
@@ -63,9 +80,19 @@ export default function App() {
   const [settings, setSettings] = useState<TypographySettings>(() =>
     loadSavedJson(STORAGE_KEYS.settings, DEFAULT_TYPOGRAPHY_SETTINGS)
   );
-  const [meta, setMeta] = useState<ArticleMeta>(() =>
-    loadSavedJson(STORAGE_KEYS.meta, INITIAL_TEMPLATE.meta)
-  );
+  const [meta, setMeta] = useState<ArticleMeta>(() => {
+    const loaded = loadSavedJson(STORAGE_KEYS.meta, INITIAL_TEMPLATE.meta);
+    let hasSavedMarkdown = false;
+    try {
+      hasSavedMarkdown = localStorage.getItem(STORAGE_KEYS.markdown) !== null;
+    } catch {
+      hasSavedMarkdown = false;
+    }
+    if (!hasSavedMarkdown) {
+      return { ...loaded, title: INITIAL_TEMPLATE.meta.title };
+    }
+    return loaded;
+  });
   const [savedStyles, setSavedStyles] = useState<CustomSavedStyle[]>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.savedStyles);
@@ -90,11 +117,24 @@ export default function App() {
   const noticeTimerRef = useRef<number | null>(null);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
+  const [backups, setBackups] = useState<DraftBackupSnapshot[]>([]);
+  const [backupStorageEngine, setBackupStorageEngine] = useState<'indexeddb' | 'localstorage'>('indexeddb');
+  const [recoverableBannerBackup, setRecoverableBannerBackup] = useState<DraftBackupSnapshot | null>(null);
+  const latestStateRef = useRef({ markdown, meta, settings, backups });
+  latestStateRef.current = { markdown, meta, settings, backups };
+
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [cloneStyleOpen, setCloneStyleOpen] = useState(false);
+  const [backupsOpen, setBackupsOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [androidAppOpen, setAndroidAppOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [tabletStyleDrawerOpen, setTabletStyleDrawerOpen] = useState(false);
+
+  const { isInstallable, isInstalled, platformInfo, install: installPwa } = usePWAInstall();
+  const isKeyboardOpen = useVirtualKeyboard();
 
   // Sync changes to localStorage
   useEffect(() => {
@@ -142,6 +182,93 @@ export default function App() {
     }
   }, [savedStyles]);
 
+  const showTemporaryNotice = useCallback((text: string, durationMs = 5000) => {
+    skipNextAutoSaveNoticeRef.current = true;
+    setSavedNotice(text);
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setSavedNotice('已自动保存');
+      noticeTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  const recordBackupSnapshot = useCallback(
+    async (
+      reason: BackupReason,
+      overrideMarkdown?: string,
+      overrideMeta?: ArticleMeta,
+      overrideSettings?: TypographySettings
+    ) => {
+      const current = latestStateRef.current;
+      const md = overrideMarkdown ?? current.markdown;
+      const m = overrideMeta ?? current.meta;
+      const s = overrideSettings ?? current.settings;
+      if (!shouldRecordBackup(md, current.backups[0], reason)) {
+        return;
+      }
+      const snapshot = createBackupSnapshot(md, m, s, reason);
+      const nextList = await persistDraftBackup(snapshot, current.backups);
+      setBackups(nextList);
+    },
+    []
+  );
+
+  // Hydrate durable backups from IndexedDB + localStorage mirror on mount
+  useEffect(() => {
+    let active = true;
+    void loadAllDraftBackups().then(({ snapshots, storageEngine }) => {
+      if (!active) return;
+      setBackups(snapshots);
+      setBackupStorageEngine(storageEngine);
+      const recoverable = findRecoverableBackup(snapshots, latestStateRef.current.markdown);
+      // Surface one-click recovery banner if IndexedDB holds an unsaved/newer draft differing from loaded canvas
+      if (recoverable && recoverable.markdown.trim() !== INITIAL_TEMPLATE.markdown.trim()) {
+        setRecoverableBannerBackup(recoverable);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Debounced durable backup into IndexedDB + localStorage mirror while writing
+  useEffect(() => {
+    const trimmed = markdown.trim();
+    if (!trimmed || trimmed === INITIAL_TEMPLATE.markdown.trim()) return;
+    const timer = window.setTimeout(() => {
+      void recordBackupSnapshot('auto');
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [markdown, meta, settings, recordBackupSnapshot]);
+
+  // Synchronous emergency checkpoint right before accidental page refresh or tab close
+  useEffect(() => {
+    const flushBeforeUnload = () => {
+      const current = latestStateRef.current;
+      if (current.markdown.trim() === INITIAL_TEMPLATE.markdown.trim()) {
+        return;
+      }
+      if (!shouldRecordBackup(current.markdown, current.backups[0], 'before-unload')) {
+        return;
+      }
+      const snapshot = createBackupSnapshot(
+        current.markdown,
+        current.meta,
+        current.settings,
+        'before-unload'
+      );
+      persistDraftBackupSync(snapshot, current.backups);
+    };
+    window.addEventListener('beforeunload', flushBeforeUnload);
+    window.addEventListener('pagehide', flushBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', flushBeforeUnload);
+      window.removeEventListener('pagehide', flushBeforeUnload);
+    };
+  }, []);
+
   const renderResult = useMemo(
     () => renderMarkdownToWeChatHtml(markdown, settings),
     [markdown, settings]
@@ -164,7 +291,9 @@ export default function App() {
 
   const handleImportMarkdown = useCallback(
     (importedMarkdown: string, extractedMeta: Partial<ArticleMeta>, fileName: string) => {
-      skipNextAutoSaveNoticeRef.current = true;
+      void recordBackupSnapshot('before-import');
+      setRecoverableBannerBackup(null);
+      showTemporaryNotice(`已导入 ${fileName}`, 6000);
       setMarkdown(importedMarkdown);
       if (Object.keys(extractedMeta).length > 0) {
         setMeta((prev) => ({
@@ -172,20 +301,72 @@ export default function App() {
           ...extractedMeta,
         }));
       }
-      setSavedNotice(`已导入 ${fileName}`);
-      if (noticeTimerRef.current !== null) {
-        window.clearTimeout(noticeTimerRef.current);
-      }
-      noticeTimerRef.current = window.setTimeout(() => {
-        setSavedNotice('已自动保存');
-        noticeTimerRef.current = null;
-      }, 6000);
     },
-    []
+    [recordBackupSnapshot, showTemporaryNotice]
   );
+
+  const handleNormalizePunctuation = useCallback(() => {
+    showTemporaryNotice('已规范全角标点', 5000);
+    setMarkdown((prev) => normalizeMarkdownPunctuation(prev));
+  }, [showTemporaryNotice]);
+
+  const handleRestoreBackup = useCallback(
+    (snapshot: DraftBackupSnapshot) => {
+      const current = latestStateRef.current;
+      // Preserve current non-empty user draft before restoring so restore is always reversible
+      if (
+        current.markdown.trim() &&
+        current.markdown.trim() !== INITIAL_TEMPLATE.markdown.trim() &&
+        current.markdown.trim() !== snapshot.markdown.trim()
+      ) {
+        const safetySnap = createBackupSnapshot(
+          current.markdown,
+          current.meta,
+          current.settings,
+          'auto'
+        );
+        void persistDraftBackup(safetySnap, current.backups).then(setBackups);
+      }
+      setRecoverableBannerBackup(null);
+      setActiveSavedStyleId(null);
+      showTemporaryNotice('已恢复最近备份', 5000);
+      setMarkdown(snapshot.markdown);
+      setMeta({ ...snapshot.meta });
+      setSettings({ ...DEFAULT_TYPOGRAPHY_SETTINGS, ...snapshot.settings });
+    },
+    [showTemporaryNotice]
+  );
+
+  const handleCreateManualBackup = useCallback(() => {
+    const current = latestStateRef.current;
+    if (!current.markdown.trim()) return;
+    const snap = createBackupSnapshot(
+      current.markdown,
+      current.meta,
+      current.settings,
+      'manual'
+    );
+    void persistDraftBackup(snap, current.backups).then((nextList) => {
+      setBackups(nextList);
+      showTemporaryNotice('已创建手动备份快照', 4000);
+    });
+  }, [showTemporaryNotice]);
+
+  const handleDeleteBackup = useCallback((id: string) => {
+    void removeDraftBackup(id, latestStateRef.current.backups).then((nextList) => {
+      setBackups(nextList);
+      setRecoverableBannerBackup((prev) => (prev?.id === id ? null : prev));
+    });
+  }, []);
 
   const handleSelectTheme = useCallback((themeId: ThemeId) => {
     const theme = getThemeById(themeId);
+    const shouldAutoNumber =
+      themeId === 'teal-journal' ||
+      themeId === 'paper-editorial' ||
+      themeId === 'cool-blue' ||
+      themeId === 'zen-sage' ||
+      themeId === 'business-insight';
     setActiveSavedStyleId(null);
     setSettings((prev) => ({
       ...prev,
@@ -193,8 +374,9 @@ export default function App() {
       accentColor: theme.defaultAccent,
       textColor: theme.textColor,
       fontFamily: theme.defaultFontFamily,
+      autoNumberHeadings: shouldAutoNumber,
       headingStyle: undefined,
-      paperBg: undefined,
+      paperBg: theme.paperBg,
       quoteBg: undefined,
       quoteBorder: undefined,
     }));
@@ -249,9 +431,13 @@ export default function App() {
       if (e.key === 'Escape') {
         setTemplatesOpen(false);
         setCloneStyleOpen(false);
+        setBackupsOpen(false);
         setSourceOpen(false);
         setGuideOpen(false);
         setImageModalOpen(false);
+        setAndroidAppOpen(false);
+        setMobileMoreOpen(false);
+        setTabletStyleDrawerOpen(false);
         setClearConfirmOpen(false);
       }
     };
@@ -259,18 +445,69 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleCopyWeChat]);
 
-  const handleApplyTemplate = useCallback((template: ArticleTemplate) => {
-    const theme = getThemeById(template.recommendedTheme);
-    setMarkdown(template.markdown);
-    setMeta(template.meta);
-    setSettings((prev) => ({
-      ...prev,
-      themeId: template.recommendedTheme,
-      accentColor: theme.defaultAccent,
-      textColor: theme.textColor,
-      fontFamily: theme.defaultFontFamily,
-    }));
-  }, []);
+  const anyOverlayOpen =
+    templatesOpen ||
+    cloneStyleOpen ||
+    backupsOpen ||
+    sourceOpen ||
+    guideOpen ||
+    imageModalOpen ||
+    androidAppOpen ||
+    mobileMoreOpen ||
+    tabletStyleDrawerOpen ||
+    clearConfirmOpen;
+
+  // Android hardware / gesture Back button closes open sheet or modal cleanly instead of exiting
+  useEffect(() => {
+    if (!anyOverlayOpen) return;
+    window.history.pushState({ mojianOverlay: true }, '');
+    const handlePopState = () => {
+      setTemplatesOpen(false);
+      setCloneStyleOpen(false);
+      setBackupsOpen(false);
+      setSourceOpen(false);
+      setGuideOpen(false);
+      setImageModalOpen(false);
+      setAndroidAppOpen(false);
+      setMobileMoreOpen(false);
+      setTabletStyleDrawerOpen(false);
+      setClearConfirmOpen(false);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [anyOverlayOpen]);
+
+  const handleApplyTemplate = useCallback(
+    (template: ArticleTemplate) => {
+      void recordBackupSnapshot('before-template');
+      setRecoverableBannerBackup(null);
+      const theme = getThemeById(template.recommendedTheme);
+      const shouldAutoNumber =
+        template.recommendedTheme === 'teal-journal' ||
+        template.recommendedTheme === 'paper-editorial' ||
+        template.recommendedTheme === 'cool-blue' ||
+        template.recommendedTheme === 'zen-sage' ||
+        template.recommendedTheme === 'business-insight';
+      setActiveSavedStyleId(null);
+      setMarkdown(template.markdown);
+      setMeta(template.meta);
+      setSettings((prev) => ({
+        ...prev,
+        themeId: template.recommendedTheme,
+        accentColor: theme.defaultAccent,
+        textColor: theme.textColor,
+        fontFamily: theme.defaultFontFamily,
+        autoNumberHeadings: shouldAutoNumber,
+        headingStyle: undefined,
+        paperBg: theme.paperBg,
+        quoteBg: undefined,
+        quoteBorder: undefined,
+      }));
+    },
+    [recordBackupSnapshot]
+  );
 
   const handleResetStyles = useCallback(() => {
     setActiveSavedStyleId(null);
@@ -282,103 +519,64 @@ export default function App() {
   }, []);
 
   const handleConfirmClear = () => {
+    void recordBackupSnapshot('before-clear');
     setMarkdown('');
     setMeta((prev) => ({ ...prev, title: '' }));
     setClearConfirmOpen(false);
   };
 
   return (
-    <div className="h-screen w-full flex flex-col bg-[#F3F4F6] text-zinc-900 overflow-hidden">
+    <div className="h-[100dvh] w-full flex flex-col bg-[#F3F4F6] text-zinc-900 overflow-hidden">
       {/* Strict 3-Zone Top Bar */}
       <TopBar
         copyStatus={copyStatus}
         onCopyWeChat={handleCopyWeChat}
         onOpenTemplates={() => setTemplatesOpen(true)}
         onOpenCloneStyle={() => setCloneStyleOpen(true)}
+        onOpenBackups={() => setBackupsOpen(true)}
         onOpenSourceCode={() => setSourceOpen(true)}
-        onOpenGuide={() => setGuideOpen(true)}
+        onOpenAndroidApp={() => setAndroidAppOpen(true)}
       />
 
-      {/* Compact Mobile Sub-Navigation (<= 44px height so TopBar + SubNav stay within 15% of 844px mobile viewport) */}
-      <div className="flex lg:hidden items-center justify-between px-3 py-1.5 bg-white border-b border-zinc-200 shrink-0">
-        <div role="tablist" aria-label="移动端工作区切换" className="flex items-center gap-1">
-          {(
-            [
-              { id: 'editor', label: '写作', icon: FileEdit },
-              { id: 'preview', label: '预览', icon: Eye },
-              { id: 'style', label: '样式', icon: Palette },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const active = mobileTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setMobileTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  active ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+      {/* Offline status indicator (only visible when device is offline) */}
+      <OfflineIndicator />
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setTemplatesOpen(true)}
-            aria-label="打开范文模板"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-zinc-600 hover:text-zinc-900 rounded-md hover:bg-zinc-100 cursor-pointer whitespace-nowrap"
-          >
-            <LayoutTemplate className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>模板</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSourceOpen(true)}
-            aria-label="查看内联 HTML 源码"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-zinc-600 hover:text-zinc-900 rounded-md hover:bg-zinc-100 cursor-pointer whitespace-nowrap"
-          >
-            <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>源码</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main 3-Pane Desktop Studio / Single-Pane Mobile Workspace */}
-      <main className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(360px,1fr)_minmax(420px,1.08fr)_304px] xl:grid-cols-[minmax(420px,1fr)_minmax(480px,1.12fr)_320px]">
-        <div className={`min-h-0 h-full ${mobileTab === 'editor' ? 'block' : 'hidden lg:block'}`}>
+      {/* Main Responsive Workspace: Phone 1-Pane | Tablet 2-Pane Split | Desktop 3-Pane Studio */}
+      <main className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(360px,1fr)_minmax(420px,1.08fr)_304px] xl:grid-cols-[minmax(420px,1fr)_minmax(480px,1.12fr)_320px]">
+        <div className={`min-h-0 h-full ${mobileTab === 'editor' ? 'block' : 'hidden md:block'}`}>
           <EditorPane
             markdown={markdown}
             stats={stats}
             advice={typographyAdvice}
             savedNotice={savedNotice}
+            recoverableBackup={recoverableBannerBackup}
             onChange={handleMarkdownChange}
             onImportMarkdown={handleImportMarkdown}
+            onNormalizePunctuation={handleNormalizePunctuation}
+            onRestoreBackup={handleRestoreBackup}
+            onOpenBackups={() => setBackupsOpen(true)}
+            onDismissRecoveryBanner={() => setRecoverableBannerBackup(null)}
             onOpenImageModal={() => setImageModalOpen(true)}
             onClearRequest={() => setClearConfirmOpen(true)}
           />
         </div>
 
-        <div className={`min-h-0 h-full ${mobileTab === 'preview' ? 'block' : 'hidden lg:block'}`}>
+        <div className={`min-h-0 h-full ${mobileTab === 'preview' ? 'block' : 'hidden md:block'}`}>
           <PreviewPane
             renderedHtml={renderResult.html}
+            audit={renderResult.audit}
             isEmpty={markdown.trim().length === 0}
             meta={meta}
             viewportMode={viewportMode}
             onViewportModeChange={setViewportMode}
             onMetaChange={setMeta}
             onLoadSample={() => handleApplyTemplate(INITIAL_TEMPLATE)}
+            onOpenGuide={() => setGuideOpen(true)}
+            onOpenTabletStyleDrawer={() => setTabletStyleDrawerOpen(true)}
           />
         </div>
 
-        <div className={`min-h-0 h-full ${mobileTab === 'style' ? 'block' : 'hidden lg:block'}`}>
+        <div className={`min-h-0 h-full ${mobileTab === 'style' ? 'block md:hidden lg:block' : 'hidden lg:block'}`}>
           <StyleInspector
             settings={settings}
             savedStyles={savedStyles}
@@ -396,6 +594,78 @@ export default function App() {
         </div>
       </main>
 
+      {/* Mobile Ergonomic Bottom Tab Bar (auto-hides while Android virtual keyboard is open) */}
+      {!isKeyboardOpen && (
+        <MobileBottomNav
+          activeTab={mobileTab}
+          moreOpen={mobileMoreOpen}
+          onSelectTab={(tab) => {
+            setMobileMoreOpen(false);
+            setMobileTab(tab);
+          }}
+          onOpenMore={() => setMobileMoreOpen(true)}
+        />
+      )}
+
+      {/* Tablet Slide-Over Style Drawer (768px - 1023px split-screen mode) */}
+      {tabletStyleDrawerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="平板端排版样式面板"
+          data-testid="tablet-style-drawer"
+          className="hidden md:flex lg:hidden fixed inset-0 z-50 justify-end bg-zinc-950/35"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTabletStyleDrawerOpen(false);
+          }}
+        >
+          <div className="w-[340px] max-w-[85vw] h-full bg-white shadow-2xl flex flex-col">
+            <StyleInspector
+              settings={settings}
+              savedStyles={savedStyles}
+              activeSavedStyleId={activeSavedStyleId}
+              onChange={(next) => setSettings(next)}
+              onSelectTheme={handleSelectTheme}
+              onApplySavedStyle={handleApplySavedStyle}
+              onDeleteSavedStyle={handleDeleteSavedStyle}
+              onSaveCurrentStyle={handleSaveCurrentStyle}
+              onOpenCloneStyle={() => {
+                setTabletStyleDrawerOpen(false);
+                setCloneStyleOpen(true);
+              }}
+              onReset={handleResetStyles}
+              onClose={() => setTabletStyleDrawerOpen(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Tool Bottom Sheet */}
+      <MobileToolSheet
+        open={mobileMoreOpen}
+        backupCount={backups.length}
+        isInstallable={isInstallable}
+        isInstalled={isInstalled}
+        onClose={() => setMobileMoreOpen(false)}
+        onOpenTemplates={() => setTemplatesOpen(true)}
+        onOpenCloneStyle={() => setCloneStyleOpen(true)}
+        onOpenBackups={() => setBackupsOpen(true)}
+        onOpenSourceCode={() => setSourceOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
+        onOpenAndroidApp={() => setAndroidAppOpen(true)}
+        onInstallPwa={installPwa}
+      />
+
+      {/* Android App & PWA Install / Packaging Modal */}
+      <AndroidAppModal
+        open={androidAppOpen}
+        isInstallable={isInstallable}
+        isInstalled={isInstalled}
+        platformInfo={platformInfo}
+        onInstallPwa={installPwa}
+        onClose={() => setAndroidAppOpen(false)}
+      />
+
       {/* Modals */}
       <TemplatesModal
         open={templatesOpen}
@@ -409,6 +679,17 @@ export default function App() {
         currentSettings={settings}
         onClose={() => setCloneStyleOpen(false)}
         onSaveAndApply={handleSaveClonedStyle}
+      />
+
+      <BackupModal
+        open={backupsOpen}
+        snapshots={backups}
+        currentMarkdown={markdown}
+        storageEngine={backupStorageEngine}
+        onClose={() => setBackupsOpen(false)}
+        onRestore={handleRestoreBackup}
+        onCreateManualBackup={handleCreateManualBackup}
+        onDeleteBackup={handleDeleteBackup}
       />
 
       <SourceCodeModal

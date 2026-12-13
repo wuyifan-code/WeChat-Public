@@ -357,6 +357,9 @@ export function extractStyleFromWeChatHtml(html: string): ExtractedWeChatStyle {
       'numbered-block': '序号模块标题',
       'minimal-dot': '圆点标题',
       'noir-frame': '上下线框标题',
+      'serif-rule': '衬线分割标题',
+      'clean-blue': '徽标下划线标题',
+      'editorial-section': '眉标刊物标题',
     };
     detectedFields.push(styleNames[detectedHeadingStyle]);
   }

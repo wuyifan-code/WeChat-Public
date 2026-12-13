@@ -20,6 +20,7 @@ interface StyleInspectorProps {
   onSaveCurrentStyle: () => void;
   onOpenCloneStyle: () => void;
   onReset: () => void;
+  onClose?: () => void;
 }
 
 export function StyleInspector({
@@ -33,6 +34,7 @@ export function StyleInspector({
   onSaveCurrentStyle,
   onOpenCloneStyle,
   onReset,
+  onClose,
 }: StyleInspectorProps) {
   const update = <K extends keyof TypographySettings>(key: K, value: TypographySettings[K]) => {
     onChange({ ...settings, [key]: value });
@@ -43,16 +45,28 @@ export function StyleInspector({
       aria-label="排版样式配置"
       className="flex flex-col h-full bg-white border-l border-zinc-200/90 min-w-0"
     >
-      <div className="h-11 px-4 border-b border-zinc-200/80 flex items-center justify-between shrink-0">
+      <div className="h-11 px-4 border-b border-zinc-200/80 flex items-center justify-between gap-2 shrink-0">
         <h2 className="text-sm font-semibold text-zinc-900">排版样式</h2>
-        <button
-          type="button"
-          onClick={onReset}
-          className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer py-1 px-1.5 rounded"
-        >
-          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>恢复默认</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer py-1 px-1.5 rounded whitespace-nowrap"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>恢复默认</span>
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭排版样式抽屉"
+              className="w-7 h-7 inline-flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto studio-scroll px-4 py-4 space-y-6">
@@ -178,7 +192,7 @@ export function StyleInspector({
                     aria-label={`选择强调色：${swatch.name}`}
                     title={swatch.name}
                     onClick={() => update('accentColor', swatch.hex)}
-                    className={`w-6 h-6 rounded-full cursor-pointer transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-900 ${
+                    className={`w-8 h-8 lg:w-6 lg:h-6 rounded-full cursor-pointer transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-900 ${
                       selected ? 'ring-2 ring-offset-2 ring-zinc-900 scale-105' : 'hover:scale-105'
                     }`}
                     style={{ backgroundColor: swatch.hex }}
@@ -187,7 +201,7 @@ export function StyleInspector({
               })}
               <label
                 title="自定义强调色"
-                className="relative inline-flex items-center justify-center w-6 h-6 rounded-full border border-dashed border-zinc-400 text-[11px] text-zinc-500 hover:border-zinc-700 cursor-pointer overflow-hidden"
+                className="relative inline-flex items-center justify-center w-8 h-8 lg:w-6 lg:h-6 rounded-full border border-dashed border-zinc-400 text-xs lg:text-[11px] text-zinc-500 hover:border-zinc-700 cursor-pointer overflow-hidden"
               >
                 <span aria-hidden="true">+</span>
                 <input
@@ -219,7 +233,7 @@ export function StyleInspector({
                     aria-label={`选择正文墨色：${swatch.name}`}
                     title={swatch.name}
                     onClick={() => update('textColor', swatch.hex)}
-                    className={`w-6 h-6 rounded-full cursor-pointer transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-900 ${
+                    className={`w-8 h-8 lg:w-6 lg:h-6 rounded-full cursor-pointer transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-900 ${
                       selected ? 'ring-2 ring-offset-2 ring-zinc-900 scale-105' : 'hover:scale-105'
                     }`}
                     style={{ backgroundColor: swatch.hex }}
@@ -228,7 +242,7 @@ export function StyleInspector({
               })}
               <label
                 title="自定义正文颜色"
-                className="relative inline-flex items-center justify-center w-6 h-6 rounded-full border border-dashed border-zinc-400 text-[11px] text-zinc-500 hover:border-zinc-700 cursor-pointer overflow-hidden"
+                className="relative inline-flex items-center justify-center w-8 h-8 lg:w-6 lg:h-6 rounded-full border border-dashed border-zinc-400 text-xs lg:text-[11px] text-zinc-500 hover:border-zinc-700 cursor-pointer overflow-hidden"
               >
                 <span aria-hidden="true">+</span>
                 <input
@@ -265,7 +279,7 @@ export function StyleInspector({
                   type="button"
                   onClick={() => update('sidePadding', opt.value)}
                   aria-pressed={settings.sidePadding === opt.value}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors tabular-nums cursor-pointer ${
+                  className={`py-2 lg:py-1 text-xs font-medium rounded-md transition-colors tabular-nums cursor-pointer ${
                     settings.sidePadding === opt.value
                       ? 'bg-white text-zinc-900 shadow-xs'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -300,7 +314,7 @@ export function StyleInspector({
                   type="button"
                   onClick={() => update('fontSize', size)}
                   aria-pressed={settings.fontSize === size}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors tabular-nums cursor-pointer ${
+                  className={`py-2 lg:py-1 text-xs font-medium rounded-md transition-colors tabular-nums cursor-pointer ${
                     settings.fontSize === size
                       ? 'bg-white text-zinc-900 shadow-xs'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -327,7 +341,7 @@ export function StyleInspector({
                   type="button"
                   onClick={() => update('lineHeight', lh)}
                   aria-pressed={settings.lineHeight === lh}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors tabular-nums cursor-pointer ${
+                  className={`py-2 lg:py-1 text-xs font-medium rounded-md transition-colors tabular-nums cursor-pointer ${
                     settings.lineHeight === lh
                       ? 'bg-white text-zinc-900 shadow-xs'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -358,7 +372,7 @@ export function StyleInspector({
                   type="button"
                   onClick={() => update('letterSpacing', opt.value)}
                   aria-pressed={settings.letterSpacing === opt.value}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                  className={`py-2 lg:py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     settings.letterSpacing === opt.value
                       ? 'bg-white text-zinc-900 shadow-xs'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -386,7 +400,7 @@ export function StyleInspector({
                   type="button"
                   onClick={() => update('paragraphGap', opt.value)}
                   aria-pressed={settings.paragraphGap === opt.value}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                  className={`py-2 lg:py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     settings.paragraphGap === opt.value
                       ? 'bg-white text-zinc-900 shadow-xs'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -414,7 +428,7 @@ export function StyleInspector({
                   type="button"
                   onClick={() => update('fontFamily', opt.value)}
                   aria-pressed={settings.fontFamily === opt.value}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`py-2 lg:py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     settings.fontFamily === opt.value
                       ? 'bg-white text-zinc-900 shadow-xs'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -441,7 +455,7 @@ export function StyleInspector({
                   type="button"
                   onClick={() => update('textAlign', opt.value)}
                   aria-pressed={settings.textAlign === opt.value}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                  className={`py-2 lg:py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     settings.textAlign === opt.value
                       ? 'bg-white text-zinc-900 shadow-xs'
                       : 'text-zinc-600 hover:text-zinc-900'
@@ -459,6 +473,16 @@ export function StyleInspector({
           <p className="text-xs font-semibold text-zinc-700">公众号专属增强</p>
 
           {[
+            {
+              key: 'autoNumberHeadings' as const,
+              title: 'H2 章节自动编号 (01, 02)',
+              desc: '为二级章节自动生成等宽序号，已有序号不重复叠加',
+            },
+            {
+              key: 'autoNormalizePunctuation' as const,
+              title: '渲染时自动规范全角标点',
+              desc: '自动修正中文附近的半角逗号与句号，保护代码与链接',
+            },
             {
               key: 'convertLinksToFootnotes' as const,
               title: '外链转文末脚注',
@@ -489,7 +513,7 @@ export function StyleInspector({
             return (
               <div
                 key={item.key}
-                className="flex items-start justify-between gap-3 py-1"
+                className="flex items-start justify-between gap-3 py-2 lg:py-1"
               >
                 <div className="min-w-0">
                   <span className="block text-xs font-medium text-zinc-800">{item.title}</span>
@@ -503,20 +527,51 @@ export function StyleInspector({
                   aria-checked={checked}
                   aria-label={item.title}
                   onClick={() => update(item.key, !checked)}
-                  className={`mt-0.5 relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 ${
+                  className={`mt-0.5 relative inline-flex h-6 w-11 lg:h-5 lg:w-9 shrink-0 items-center rounded-full transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600 ${
                     checked ? 'bg-[#07C160]' : 'bg-zinc-200'
                   }`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform duration-150 ${
-                      checked ? 'translate-x-4.5' : 'translate-x-0.5'
+                    className={`inline-block h-5 w-5 lg:h-4 lg:w-4 rounded-full bg-white shadow-xs transition-transform duration-150 ${
+                      checked ? 'translate-x-5 lg:translate-x-4.5' : 'translate-x-0.5'
                     }`}
                   />
                 </button>
               </div>
             );
           })}
+        </div>
+
+        {/* 5. Extended Syntax Cheatsheet */}
+        <div className="pt-5 border-t border-zinc-100">
+          <p className="text-xs font-semibold text-zinc-700 mb-2">扩展排版语法速查</p>
+          <div className="bg-zinc-50/90 border border-zinc-200/80 rounded-lg p-2.5 space-y-1.5 font-code text-[11px] text-zinc-500">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-900 font-medium">==关键词==</span>
+              <span>主题下划线高亮</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-900 font-medium">:::intro</span>
+              <span>TL;DR 导语摘要卡</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-900 font-medium">:::quote</span>
+              <span>居中衬线金句卡</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-900 font-medium">:::tip</span>
+              <span>排坑 / 提示卡</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-900 font-medium">:::prompt</span>
+              <span>可滑动提示词盒</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-zinc-900 font-medium">![[图.jpg]]</span>
+              <span>Obsidian 配图占位</span>
+            </div>
+          </div>
         </div>
       </div>
     </aside>

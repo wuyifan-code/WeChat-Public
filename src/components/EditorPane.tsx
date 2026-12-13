@@ -8,22 +8,24 @@ import {
   Code2,
   CornerDownRight,
   FileUp,
-  Heading1,
   Heading2,
   Heading3,
+  Highlighter,
   Image as ImageIcon,
   Italic,
   Link2,
   List,
-  ListOrdered,
   Minus,
   Quote,
+  RotateCcw,
+  Sparkles,
   Table,
   Trash2,
   X,
 } from 'lucide-react';
 import { WECHAT_SNIPPETS } from '../data/templates';
 import { ArticleMeta, ArticleStats } from '../types/editor';
+import { DraftBackupSnapshot, formatBackupTime } from '../utils/draftBackup';
 import { isSupportedMarkdownFile, parseImportedMarkdown } from '../utils/markdownImport';
 import { TypographyAdviceItem, TypographyAdviceReport } from '../utils/typographyAdvice';
 
@@ -32,12 +34,17 @@ interface EditorPaneProps {
   stats: ArticleStats;
   advice: TypographyAdviceReport;
   savedNotice: string;
+  recoverableBackup: DraftBackupSnapshot | null;
   onChange: (nextMarkdown: string) => void;
   onImportMarkdown: (
     importedMarkdown: string,
     extractedMeta: Partial<ArticleMeta>,
     fileName: string
   ) => void;
+  onNormalizePunctuation: () => void;
+  onRestoreBackup: (snapshot: DraftBackupSnapshot) => void;
+  onOpenBackups: () => void;
+  onDismissRecoveryBanner: () => void;
   onOpenImageModal: () => void;
   onClearRequest: () => void;
 }
@@ -47,8 +54,13 @@ export function EditorPane({
   stats,
   advice,
   savedNotice,
+  recoverableBackup,
   onChange,
   onImportMarkdown,
+  onNormalizePunctuation,
+  onRestoreBackup,
+  onOpenBackups,
+  onDismissRecoveryBanner,
   onOpenImageModal,
   onClearRequest,
 }: EditorPaneProps) {
@@ -173,33 +185,25 @@ export function EditorPane({
   };
 
   const toolbarBtn =
-    'inline-flex items-center justify-center w-6 h-7 rounded-md text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 shrink-0';
+    'inline-flex items-center justify-center min-w-[34px] h-9 lg:min-w-0 lg:w-[23px] lg:h-7 rounded-md text-zinc-600 hover:text-zinc-950 active:bg-zinc-100 hover:bg-zinc-100 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 shrink-0';
 
   return (
     <section
       aria-label="Markdown 写作区"
-      className="flex flex-col h-full bg-white border-r border-zinc-200/90 min-w-0"
+      className="flex flex-col h-full bg-white md:border-r border-zinc-200/90 min-w-0"
     >
-      {/* Single-row h-11 formatting toolbar aligned with center and right column headers */}
-      <div className="h-11 px-2.5 border-b border-zinc-200/80 flex items-center justify-between gap-1.5 bg-white shrink-0">
-        <div
-          data-testid="editor-format-strip"
-          className="flex items-center gap-0 flex-nowrap overflow-x-auto min-w-0"
-        >
-          <button
-            type="button"
-            className={toolbarBtn}
-            aria-label="插入一级标题"
-            title="一级标题 (#)"
-            onClick={() => insertBlock('# 一级标题\n')}
+      {/* Formatting toolbar: swipeable touch rail with fade affordance on mobile/tablet (<lg), crisp single-row h-11 on desktop */}
+      <div className="h-11 px-2 border-b border-zinc-200/80 flex items-center justify-between gap-1 bg-white shrink-0 relative">
+        <div className="relative flex-1 min-w-0">
+          <div
+            data-testid="editor-format-strip"
+            className="flex items-center gap-0.5 lg:gap-0 flex-nowrap overflow-x-auto no-scrollbar pr-4 lg:pr-0"
           >
-            <Heading1 className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
           <button
             type="button"
             className={toolbarBtn}
             aria-label="插入二级标题"
-            title="二级标题 (##)"
+            title="二级章节标题 (##)"
             onClick={() => insertBlock('## 二级小节标题\n')}
           >
             <Heading2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -208,7 +212,7 @@ export function EditorPane({
             type="button"
             className={toolbarBtn}
             aria-label="插入三级标题"
-            title="三级标题 (###)"
+            title="三级要点标题 (###)"
             onClick={() => insertBlock('### 三级要点标题\n')}
           >
             <Heading3 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -237,6 +241,15 @@ export function EditorPane({
           <button
             type="button"
             className={toolbarBtn}
+            aria-label="关键词下划线高亮"
+            title="主题下划线高亮 (==关键词==)"
+            onClick={() => insertAroundSelection('==', '==', '核心关键词')}
+          >
+            <Highlighter className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={toolbarBtn}
             aria-label="插入引用块"
             title="引用块 (>)"
             onClick={() => insertBlock('> 在这里输入摘录或金句内容\n')}
@@ -254,15 +267,6 @@ export function EditorPane({
             onClick={() => insertBlock('- 列表条目一\n- 列表条目二\n')}
           >
             <List className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={toolbarBtn}
-            aria-label="插入有序列表"
-            title="有序列表 (1.)"
-            onClick={() => insertBlock('1. 第一步\n2. 第二步\n')}
-          >
-            <ListOrdered className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -311,10 +315,26 @@ export function EditorPane({
           >
             <Minus className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
+          </div>
+          <div
+            aria-hidden="true"
+            className="lg:hidden pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white via-white/85 to-transparent"
+          />
         </div>
 
-        {/* Right side: Import MD, Snippet dropdown & Clear */}
-        <div className="flex items-center gap-0.5 shrink-0 relative">
+        {/* Right side: Punctuation Normalize, Import MD, Snippet dropdown & Clear */}
+        <div className="flex items-center gap-0.5 shrink-0 pl-1 border-l border-zinc-100 lg:border-l-0 lg:pl-0">
+          <button
+            type="button"
+            data-testid="normalize-punct-btn"
+            onClick={onNormalizePunctuation}
+            title="将正文中的半角中文标点一键转为全角（自动保护代码块与链接）"
+            className="inline-flex items-center gap-1 px-1.5 h-9 lg:h-7 rounded-md text-xs font-medium text-teal-700 hover:text-teal-900 hover:bg-teal-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>标点</span>
+          </button>
+
           <input
             ref={fileInputRef}
             type="file"
@@ -327,11 +347,12 @@ export function EditorPane({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
+            aria-label="导入 Markdown 文档"
             title="导入本地 .md 文档（也支持直接拖入写作区）"
-            className="inline-flex items-center gap-1 px-1.5 h-7 rounded-md text-xs font-medium text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1 min-w-[32px] lg:min-w-0 px-1.5 h-9 lg:h-7 rounded-md text-xs font-medium text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <FileUp className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>导入MD</span>
+            <span className="hidden lg:inline">导入MD</span>
           </button>
 
           <button
@@ -339,7 +360,7 @@ export function EditorPane({
             aria-expanded={snippetsOpen}
             aria-haspopup="menu"
             onClick={() => setSnippetsOpen((prev) => !prev)}
-            className="inline-flex items-center gap-0.5 px-1.5 h-7 rounded-md text-xs font-medium text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-0.5 px-1.5 h-9 lg:h-7 rounded-md text-xs font-medium text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>组件</span>
             <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -348,7 +369,7 @@ export function EditorPane({
           {snippetsOpen && (
             <div
               role="menu"
-              className="absolute right-8 top-9 z-30 w-40 bg-white border border-zinc-200 rounded-lg shadow-lg py-1"
+              className="absolute right-2 top-11 z-30 w-52 bg-white border border-zinc-200 rounded-xl shadow-lg py-1"
             >
               {WECHAT_SNIPPETS.map((item) => (
                 <button
@@ -359,7 +380,7 @@ export function EditorPane({
                     insertBlock(item.content);
                     setSnippetsOpen(false);
                   }}
-                  className="w-full text-left px-3 py-2 text-xs text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 transition-colors cursor-pointer"
+                  className="w-full text-left px-3.5 py-2.5 lg:py-2 text-xs text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {item.label}
                 </button>
@@ -369,7 +390,7 @@ export function EditorPane({
 
           <button
             type="button"
-            className="inline-flex items-center justify-center w-6 h-7 rounded-md text-zinc-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center w-8 h-9 lg:w-6 lg:h-7 rounded-md text-zinc-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
             aria-label="清空正文内容"
             title="清空正文"
             onClick={onClearRequest}
@@ -378,6 +399,48 @@ export function EditorPane({
           </button>
         </div>
       </div>
+
+      {/* Unsaved backup recovery banner (auto-detected from IndexedDB after reload) */}
+      {recoverableBackup && (
+        <div
+          data-testid="backup-recovery-banner"
+          role="status"
+          className="px-4 py-2 bg-emerald-50/90 border-b border-emerald-200/80 flex items-center justify-between gap-2 text-xs text-emerald-950 shrink-0"
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <RotateCcw className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              检测到上次备份「{recoverableBackup.titlePreview}」（{formatBackupTime(recoverableBackup.savedAt)} ·{' '}
+              {recoverableBackup.charCount} 字）
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="banner-restore-backup-btn"
+              onClick={() => onRestoreBackup(recoverableBackup)}
+              className="px-2 py-0.5 text-[11px] font-semibold text-white bg-[#07C160] hover:bg-[#06AD56] rounded cursor-pointer whitespace-nowrap"
+            >
+              恢复最近备份
+            </button>
+            <button
+              type="button"
+              onClick={onOpenBackups}
+              className="text-[11px] text-emerald-800 hover:text-emerald-950 cursor-pointer whitespace-nowrap"
+            >
+              全部快照
+            </button>
+            <button
+              type="button"
+              onClick={onDismissRecoveryBanner}
+              aria-label="忽略备份恢复提示"
+              className="text-emerald-700/70 hover:text-emerald-950 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Inline import error notice */}
       {importError && (
@@ -412,7 +475,7 @@ export function EditorPane({
           data-testid="markdown-editor"
           spellCheck={false}
           placeholder="在这里用 Markdown 写作，或直接将本地 .md 文档拖入此区域……&#10;&#10;支持 # 标题、**加粗**、> 引用、表格、代码块、图片与外链转脚注。"
-          className="w-full h-full resize-none px-5 py-4 text-[14px] leading-[1.8] text-zinc-800 bg-white placeholder:text-zinc-400 focus:outline-none studio-scroll font-code"
+          className="w-full h-full resize-none px-4 sm:px-5 py-4 text-[16px] lg:text-[14px] leading-[1.8] text-zinc-800 bg-white placeholder:text-zinc-400 focus:outline-none studio-scroll font-code"
         />
 
         {isDraggingFile && (
@@ -532,18 +595,22 @@ export function EditorPane({
           </div>
         )}
 
-        <div className="h-9 px-4 flex items-center justify-between gap-2">
+        <div className="h-9 px-3.5 sm:px-4 flex items-center justify-between gap-2">
           <div
-            className="flex items-center gap-2 tabular-nums whitespace-nowrap overflow-hidden text-ellipsis min-w-0"
+            className="flex items-center gap-1.5 sm:gap-2 tabular-nums whitespace-nowrap overflow-hidden text-ellipsis min-w-0"
             data-testid="article-stats"
           >
             <span>{stats.totalChars.toLocaleString('zh-CN')} 字</span>
             <span aria-hidden="true">·</span>
-            <span>约 {stats.readingMinutes} 分钟阅读</span>
-            <span aria-hidden="true">·</span>
-            <span>{stats.imageCount} 张图</span>
-            <span aria-hidden="true">·</span>
-            <span>{stats.linkCount} 处外链</span>
+            <span>约 {stats.readingMinutes} 分钟</span>
+            <span className="hidden sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <span className="hidden sm:inline">{stats.imageCount} 张图</span>
+            <span className="hidden sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <span className="hidden sm:inline">{stats.linkCount} 处外链</span>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">

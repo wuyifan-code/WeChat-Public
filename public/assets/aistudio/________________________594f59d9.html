@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>零五排版台 · 数字学徒零五 专属公众号编辑器</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@500;600;700&display=swap');
+
+    :root {
+      --bg-canvas: #F3F2EF;
+      --bg-surface: #FFFFFF;
+      --border-subtle: #E5E4DF;
+      --text-primary: #18181B;
+      --text-secondary: #52525B;
+      --text-muted: #71717A;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .font-editorial {
+      font-family: 'Noto Serif SC', Georgia, 'Songti SC', serif;
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D4D4D8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A1A1AA;
+    }
+
+    textarea#mdInput {
+      resize: none;
+      outline: none;
+      tab-size: 2;
+    }
+
+    /* Phone frame subtle shadow */
+    .phone-frame {
+      box-shadow: 0 12px 32px -8px rgba(17, 17, 19, 0.08), 0 0 0 1px rgba(17, 17, 19, 0.07);
+    }
+
+    /* Toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #3F3F46;
+      background: transparent;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tool-btn:hover {
+      background: #F4F4F5;
+      color: #111113;
+      border-color: #E4E4E7;
+    }
+    .tool-btn:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+  <!-- Top Navigation Bar -->
+  <header class="h-14 bg-white border-b border-[#E5E4DF] px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 z-20">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-7 h-7 rounded-md bg-[#111113] text-white flex items-center justify-center font-mono-code text-xs font-semibold shrink-0 tracking-tighter">
+        05
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-semibold text-[#111113] tracking-tight truncate">零五排版台</h1>
+          <span class="hidden sm:inline-block text-[10px] font-mono-code uppercase tracking-widest px-1.5 py-0.5 rounded bg-[#F3F2EF] text-[#52525B] border border-[#E5E4DF]">ZERO FIVE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Mobile View Switcher (visible < lg) -->
+    <div class="flex lg:hidden items-center bg-[#F3F2EF] p-0.5 rounded-lg border border-[#E5E4DF]">
+      <button type="button" data-mobile-tab="editor" class="mobile-tab-btn px-2.5 py-1 text-xs font-medium rounded-md bg-white text-[#111113] shadow-sm transition">写作</button>
+      <button type="button" data-mobile-tab="preview" class="mobile-tab-btn px-2.5 py-1 text-xs font-medium rounded-md text-[#52525B] transition">预览</button>
+      <button type="button" data-mobile-tab="settings" class="mobile-tab-btn px-2.5 py-1 text-xs font-medium rounded-md text-[#52525B] transition">样式</button>
+    </div>
+
+    <!-- Center: Desktop Mode & Quick Theme (visible >= lg) -->
+    <div class="hidden lg:flex items-center gap-2">
+      <div class="flex items-center bg-[#F3F2EF] p-0.5 rounded-lg border border-[#E5E4DF]">
+        <button type="button" id="btnViewMobile" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-[#111113] shadow-sm flex items-center gap-1.5 transition">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span>手机 375px</span>
+        </button>
+        <button type="button" id="btnViewDesktop" class="px-2.5 py-1 text-xs font-medium rounded-md text-[#52525B] hover:text-[#111113] flex items-center gap-1.5 transition">
+          <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+          <span>桌面 677px</span>
+        </button>
+        <button type="button" id="btnViewHtml" class="px-2.5 py-1 text-xs font-medium rounded-md text-[#52525B] hover:text-[#111113] flex items-center gap-1.5 transition">
+          <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+          <span>源码</span>
+        </button>
+      </div>
+
+      <button type="button" id="btnToggleSettings" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E5E4DF] bg-white text-[#3F3F46] hover:bg-[#F9F9F8] flex items-center gap-1.5 transition">
+        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+        <span>样式配置</span>
+      </button>
+    </div>
+
+    <!-- Right: Export & Copy Actions -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button type="button" id="btnCopyHtml" title="仅复制 HTML 代码文本（粘贴进微信后台请点右侧黑色「复制到微信」按钮）" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E5E4DF] bg-white text-[#3F3F46] hover:bg-[#F9F9F8] transition">
+        <i data-lucide="file-code" class="w-3.5 h-3.5"></i>
+        <span class="hidden md:inline">复制 HTML</span>
+      </button>
+      <button type="button" id="btnDownloadHtml" title="导出 .html 文件" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E5E4DF] bg-white text-[#3F3F46] hover:bg-[#F9F9F8] transition">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+      </button>
+      <button type="button" id="btnCopyWechat" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#111113] text-white hover:bg-[#27272A] shadow-sm transition">
+        <i data-lucide="copy-check" class="w-3.5 h-3.5"></i>
+        <span>复制到微信</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex min-h-0 overflow-hidden relative">
+
+    <!-- Left Pane: Markdown Editor -->
+    <section id="paneEditor" class="flex-1 lg:w-[46%] lg:flex-none flex flex-col bg-white border-r border-[#E5E4DF] min-w-0">
+      <!-- Editor Toolbar -->
+      <div class="px-3 py-2 border-b border-[#E5E4DF] bg-[#FAFAFA] flex flex-wrap items-center justify-between gap-y-1.5 gap-x-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-0.5">
+          <button type="button" class="tool-btn" data-insert="h2" title="插入二级章节标题 (自动编号)">
+            <i data-lucide="heading-2" class="w-3.5 h-3.5"></i><span>章节</span>
+          </button>
+          <button type="button" class="tool-btn" data-insert="h3" title="插入三级小节标题">
+            <i data-lucide="heading-3" class="w-3.5 h-3.5"></i><span>小节</span>
+          </button>
+          <button type="button" class="tool-btn" data-insert="bold" title="加粗核心结论">
+            <i data-lucide="bold" class="w-3.5 h-3.5"></i>
+          </button>
+          <button type="button" class="tool-btn" data-insert="highlight" title="关键词下划线高亮 ==关键词==">
+            <i data-lucide="highlighter" class="w-3.5 h-3.5"></i><span>高亮</span>
+          </button>
+          <span class="w-px h-4 bg-[#E4E4E7] mx-1"></span>
+          <button type="button" class="tool-btn" data-insert="intro" title="插入导语摘要卡">
+            <i data-lucide="panel-top" class="w-3.5 h-3.5"></i><span>导语卡</span>
+          </button>
+          <button type="button" class="tool-btn" data-insert="quote" title="插入居中金句卡">
+            <i data-lucide="quote" class="w-3.5 h-3.5"></i><span>金句</span>
+          </button>
+          <button type="button" class="tool-btn" data-insert="tip" title="插入排坑/提示卡">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i><span>排坑卡</span>
+          </button>
+          <button type="button" class="tool-btn" data-insert="prompt" title="插入可上下滑动的 Prompt 提示词盒">
+            <i data-lucide="scroll-text" class="w-3.5 h-3.5"></i><span>Prompt 盒</span>
+          </button>
+          <button type="button" class="tool-btn" data-insert="code" title="插入代码块">
+            <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+          </button>
+          <button type="button" class="tool-btn" data-insert="table" title="插入对比表格">
+            <i data-lucide="table" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <input type="file" id="mdFileInput" accept=".md,.markdown,.txt,text/markdown,text/plain" class="hidden" />
+          <button type="button" id="btnImportMd" class="tool-btn text-[#111113] hover:text-[#111113]" title="导入本地 .md / .markdown / .txt 文件（也支持直接拖拽到编辑区）">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i><span>导入 MD</span>
+          </button>
+          <button type="button" id="btnNormalizePunct" class="tool-btn text-[#0F766E] hover:text-[#0F766E]" title="将正文中的半角中文标点一键转为全角（保护代码块与网址）">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>全角标点</span>
+          </button>
+          <select id="sampleSelect" class="text-xs bg-white border border-[#E5E4DF] rounded-md px-2 py-1 text-[#3F3F46] outline-none cursor-pointer hover:border-[#A1A1AA]">
+            <option value="modeA">示例：Mode A 工具测评</option>
+            <option value="modeB">示例：Mode B 深度随笔</option>
+            <option value="clear">清空画布</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Markdown Textarea -->
+      <div id="editorDropZone" class="flex-1 relative min-h-0">
+        <div id="dropOverlay" class="hidden absolute inset-2 z-20 rounded-xl border-2 border-dashed border-[#0F766E] bg-[#F0FDFA]/95 backdrop-blur-sm flex flex-col items-center justify-center gap-2 pointer-events-none">
+          <i data-lucide="file-up" class="w-7 h-7 text-[#0F766E]"></i>
+          <p class="text-sm font-semibold text-[#0F766E]">松开鼠标即可导入 Markdown 文本</p>
+          <p class="text-xs text-[#52525B]">支持 .md / .markdown / .txt 文件</p>
+        </div>
+        <textarea
+          id="mdInput"
+          spellcheck="false"
+          placeholder="在这里输入 Markdown 正文...&#10;&#10;支持语法：&#10;==关键词==  主题下划线高亮&#10;:::intro ... :::  导语摘要卡&#10;:::quote ... :::  居中金句卡&#10;:::tip ... :::  排坑提示卡"
+          class="w-full h-full p-4 sm:p-6 font-mono-code text-[13.5px] leading-7 text-[#18181B] bg-white"
+        ></textarea>
+      </div>
+
+      <!-- Editor Status Footer -->
+      <div class="h-9 px-4 border-t border-[#E5E4DF] bg-[#FAFAFA] flex items-center justify-between text-[11px] text-[#71717A] shrink-0">
+        <div class="flex items-center gap-3">
+          <span id="statChars">0 字</span>
+          <span id="statReadTime">约 1 分钟读完</span>
+          <span id="statSections" class="hidden sm:inline">0 个章节</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="lintBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+            <i data-lucide="shield-check" class="w-3 h-3"></i>
+            <span>微信规范通过</span>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Center Pane: Live Preview / HTML Source -->
+    <section id="panePreview" class="hidden lg:flex flex-1 flex-col bg-[#F3F2EF] min-w-0 overflow-hidden relative">
+      <!-- Preview Canvas Area -->
+      <div id="previewScrollArea" class="flex-1 overflow-y-auto p-4 sm:p-6 flex justify-center items-start">
+        <!-- Rendered WeChat Preview -->
+        <div id="previewContainer" class="phone-frame bg-white rounded-2xl transition-all duration-200 w-full max-w-[390px] overflow-hidden">
+          <!-- Mock WeChat Top Status Header (Visual only, NOT copied) -->
+          <div class="px-4 py-2.5 border-b border-[#F0EFEA] bg-[#FCFCFB] flex items-center justify-between select-none">
+            <div class="flex items-center gap-2">
+              <div class="w-5 h-5 rounded-full bg-[#111113] text-white text-[9px] font-mono-code flex items-center justify-center font-semibold">05</div>
+              <span class="text-xs font-medium text-[#18181B]">数字学徒零五</span>
+            </div>
+            <span id="previewThemeLabel" class="text-[11px] font-mono-code text-[#71717A]">摸鱼青绿</span>
+          </div>
+          <!-- Actual Copyable WeChat HTML Root -->
+          <div id="wechatOutput" class="bg-white"></div>
+        </div>
+
+        <!-- Raw HTML Code View (Hidden by default) -->
+        <div id="htmlSourceContainer" class="hidden w-full max-w-3xl bg-[#111113] text-[#E4E4E7] rounded-xl border border-[#27272A] overflow-hidden shadow-lg">
+          <div class="px-4 py-2.5 bg-[#18181B] border-b border-[#27272A] flex items-center justify-between">
+            <span class="text-xs font-mono-code text-[#A1A1AA]">wechat-inline.html（全内联 · 零 div · span leaf 包裹）</span>
+            <button type="button" id="btnCopySourceInline" class="text-xs px-2.5 py-1 rounded bg-[#27272A] hover:bg-[#3F3F46] text-white transition">复制源码</button>
+          </div>
+          <pre id="htmlSourceCode" class="p-4 text-xs font-mono-code leading-relaxed overflow-x-auto whitespace-pre-wrap break-all max-h-[75vh]"></pre>
+        </div>
+      </div>
+
+      <!-- Lint Details Bar (Bottom of preview) -->
+      <div class="h-9 px-4 border-t border-[#E5E4DF] bg-white/80 backdrop-blur-sm flex items-center justify-between text-[11px] text-[#71717A] shrink-0">
+        <div id="lintDetails" class="flex items-center gap-3 truncate">
+          <span>零 &lt;div&gt; 标签</span>
+          <span>零 &lt;style&gt; 依赖</span>
+          <span>全 &lt;span leaf=""&gt; 包裹</span>
+        </div>
+        <span class="font-mono-code text-[10px] text-[#A1A1AA] hidden sm:inline">Ctrl/Cmd + Shift + C 快速复制</span>
+      </div>
+    </section>
+
+    <!-- Right Pane: Style & Brand Config Drawer -->
+    <aside id="paneSettings" class="hidden lg:flex w-full lg:w-[290px] bg-white border-l border-[#E5E4DF] flex-col shrink-0 overflow-y-auto">
+      <div class="p-4 border-b border-[#E5E4DF] flex items-center justify-between">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[#52525B]">排版与品牌配置</h2>
+        <button type="button" id="btnResetSettings" class="text-[11px] text-[#71717A] hover:text-[#111113] underline-offset-2 hover:underline">恢复默认</button>
+      </div>
+
+      <div class="p-4 space-y-5 text-xs">
+        <!-- Theme Presets -->
+        <div>
+          <label class="block text-[11px] font-semibold text-[#52525B] uppercase tracking-wider mb-2">主题色板</label>
+          <div id="themeGrid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- Column Pillar Selector -->
+        <div>
+          <label for="pillarSelect" class="block text-[11px] font-semibold text-[#52525B] uppercase tracking-wider mb-1.5">栏目角标（页眉）</label>
+          <select id="pillarSelect" class="w-full bg-[#FAFAFA] border border-[#E5E4DF] rounded-lg px-2.5 py-2 text-xs text-[#18181B] outline-none focus:border-[#111113]">
+            <option value="平替与白嫖工程">平替与白嫖工程</option>
+            <option value="学术与竞赛外挂">学术与竞赛外挂</option>
+            <option value="1小时 Vibe Coding">1小时 Vibe Coding</option>
+            <option value="开源猎奇与排坑">开源猎奇与排坑</option>
+            <option value="零五手记">零五手记 · 深度随笔</option>
+          </select>
+        </div>
+
+        <!-- Typography Controls -->
+        <div class="space-y-3 pt-1 border-t border-[#F0EFEA]">
+          <label class="block text-[11px] font-semibold text-[#52525B] uppercase tracking-wider">正文字体与节奏</label>
+
+          <div class="flex items-center justify-between">
+            <span class="text-[#3F3F46]">字体风格</span>
+            <div class="flex bg-[#F3F2EF] p-0.5 rounded-md border border-[#E5E4DF]">
+              <button type="button" data-font="sans" class="font-opt-btn px-2 py-1 rounded text-[11px] font-medium bg-white text-[#111113] shadow-sm">无衬线</button>
+              <button type="button" data-font="serif" class="font-opt-btn px-2 py-1 rounded text-[11px] font-medium text-[#52525B]">衬线随笔</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="text-[#3F3F46]">正文字号</span>
+            <div class="flex bg-[#F3F2EF] p-0.5 rounded-md border border-[#E5E4DF]">
+              <button type="button" data-size="14" class="size-opt-btn px-2 py-1 rounded text-[11px] font-medium text-[#52525B]">14px</button>
+              <button type="button" data-size="15" class="size-opt-btn px-2 py-1 rounded text-[11px] font-medium bg-white text-[#111113] shadow-sm">15px</button>
+              <button type="button" data-size="16" class="size-opt-btn px-2 py-1 rounded text-[11px] font-medium text-[#52525B]">16px</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <span class="text-[#3F3F46]">行高间距</span>
+            <div class="flex bg-[#F3F2EF] p-0.5 rounded-md border border-[#E5E4DF]">
+              <button type="button" data-lh="1.75" class="lh-opt-btn px-2 py-1 rounded text-[11px] font-medium text-[#52525B]">1.75</button>
+              <button type="button" data-lh="1.9" class="lh-opt-btn px-2 py-1 rounded text-[11px] font-medium bg-white text-[#111113] shadow-sm">1.9 推荐</button>
+              <button type="button" data-lh="2.0" class="lh-opt-btn px-2 py-1 rounded text-[11px] font-medium text-[#52525B]">2.0</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature Toggles -->
+        <div class="space-y-2.5 pt-3 border-t border-[#F0EFEA]">
+          <label class="block text-[11px] font-semibold text-[#52525B] uppercase tracking-wider">自动化增强</label>
+
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span class="text-[#3F3F46]">H2 章节自动编号 (01, 02)</span>
+            <input type="checkbox" id="optAutoNumber" checked class="accent-[#111113] w-3.5 h-3.5 rounded cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span class="text-[#3F3F46]">显示「数字学徒零五」页眉</span>
+            <input type="checkbox" id="optBrandHeader" checked class="accent-[#111113] w-3.5 h-3.5 rounded cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span class="text-[#3F3F46]">显示「零五手记」文末卡片</span>
+            <input type="checkbox" id="optBrandFooter" checked class="accent-[#111113] w-3.5 h-3.5 rounded cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span class="text-[#3F3F46]">外链自动转为文末脚注</span>
+            <input type="checkbox" id="optFootnotes" checked class="accent-[#111113] w-3.5 h-3.5 rounded cursor-pointer" />
+          </label>
+
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span class="text-[#3F3F46]">渲染时自动规范全角标点</span>
+            <input type="checkbox" id="optAutoPunct" checked class="accent-[#111113] w-3.5 h-3.5 rounded cursor-pointer" />
+          </label>
+        </div>
+
+        <!-- Quick Syntax Cheatsheet -->
+        <div class="pt-3 border-t border-[#F0EFEA]">
+          <label class="block text-[11px] font-semibold text-[#52525B] uppercase tracking-wider mb-2">专属扩展语法</label>
+          <div class="bg-[#FAFAFA] border border-[#E5E4DF] rounded-lg p-2.5 space-y-1.5 font-mono-code text-[11px] text-[#52525B]">
+            <div><span class="text-[#111113] font-medium">==关键词==</span> 主题下划线高亮</div>
+            <div><span class="text-[#111113] font-medium">:::intro</span> 导语/摘要卡片</div>
+            <div><span class="text-[#111113] font-medium">:::quote</span> 居中金句卡片</div>
+            <div><span class="text-[#111113] font-medium">:::tip</span> 排坑/注意事项卡</div>
+            <div><span class="text-[#111113] font-medium">:::prompt</span> 可滑动提示词盒</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#111113] text-white text-xs font-medium shadow-xl flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+    <span id="toastText">已复制到剪贴板</span>
+  </div>
+
+  <script>
+    // ==============================
+    // 1. Themes Tailored for 数字学徒零五
+    // ==============================
+    const THEMES = {
+      zeroFiveEditorial: {
+        id: 'zeroFiveEditorial',
+        name: '零五融合风',
+        desc: '暖纸衬线 · 青蓝药丸 · 零五主推',
+        primary: '#0F766E',
+        primarySoft: '#F0FDFA',
+        primaryBorder: '#CCFBF1',
+        underline: '#99F6E4',
+        text: '#3A3A36',
+        strong: '#111113',
+        muted: '#6B6B65',
+        surface: '#F6F8FC',
+        canvasBg: '#FBFBF9',
+        border: 'rgba(120,120,112,0.18)',
+        promptBg: '#F6F8FC',
+        promptBorder: '#DCE3F0',
+        codeBg: '#111113',
+        codeBgInline: 'rgba(26,26,24,0.06)',
+        codeInlineColor: '#007AAA',
+        h2Style: 'serifRule',
+        strongAccent: false
+      },
+      cyberZen: {
+        id: 'cyberZen',
+        name: '纸感编辑',
+        desc: '赛博禅心风 · 衬线砖红',
+        primary: '#CF4436',
+        primarySoft: 'rgba(207,68,54,0.06)',
+        primaryBorder: 'rgba(207,68,54,0.22)',
+        underline: 'rgba(207,68,54,0.35)',
+        text: '#4A4A45',
+        strong: '#CF4436',
+        muted: '#787870',
+        surface: 'rgba(255,255,255,0.65)',
+        canvasBg: '#FBFBF9',
+        border: 'rgba(120,120,112,0.18)',
+        promptBg: 'rgba(255,255,255,0.75)',
+        promptBorder: 'rgba(120,120,112,0.22)',
+        codeBg: '#1C1C1A',
+        codeBgInline: 'rgba(26,26,24,0.06)',
+        codeInlineColor: '#007AAA',
+        h2Style: 'serifRule',
+        strongAccent: true
+      },
+      bubbleBlue: {
+        id: 'bubbleBlue',
+        name: '冷蓝技术',
+        desc: 'BubbleBrain 风 · 蓝线文档',
+        primary: '#2455D6',
+        primarySoft: '#F6F8FC',
+        primaryBorder: '#DCE3F0',
+        underline: '#A9BCE9',
+        text: '#20242C',
+        strong: '#0052FF',
+        muted: '#737B83',
+        surface: '#F6F8FC',
+        canvasBg: '#FFFFFF',
+        border: '#DCE3F0',
+        promptBg: '#F6F8FC',
+        promptBorder: '#DCE3F0',
+        codeBg: '#111827',
+        codeBgInline: '#F0F4FC',
+        codeInlineColor: '#2455D6',
+        h2Style: 'cleanBlue',
+        strongAccent: false
+      },
+      moyuTeal: {
+        id: 'moyuTeal',
+        name: '摸鱼青绿',
+        desc: '教程 · 测评 · 工具盘点',
+        primary: '#0F766E',
+        primarySoft: '#F0FDFA',
+        primaryBorder: '#CCFBF1',
+        underline: '#5EEAD4',
+        text: '#27272A',
+        strong: '#111113',
+        muted: '#64748B',
+        surface: '#F8FAFC',
+        border: '#E2E8F0',
+        codeBg: '#1E293B',
+        codeBgInline: '#F0FDFA',
+        codeInlineColor: '#0F766E',
+        h2Style: 'pill'
+      },
+      deepBlack: {
+        id: 'deepBlack',
+        name: '极简墨黑',
+        desc: '高对比 · 硬核技术',
+        primary: '#111113',
+        primarySoft: '#F4F4F5',
+        primaryBorder: '#E4E4E7',
+        underline: '#D4D4D8',
+        text: '#27272A',
+        strong: '#09090B',
+        muted: '#71717A',
+        surface: '#FAFAFA',
+        border: '#E4E4E7',
+        codeBg: '#111113',
+        codeBgInline: '#F4F4F5',
+        codeInlineColor: '#18181B',
+        h2Style: 'bar'
+      },
+      kleinBlue: {
+        id: 'kleinBlue',
+        name: '克莱因蓝',
+        desc: 'Vibe Coding · 开源猎奇',
+        primary: '#0038A8',
+        primarySoft: '#EFF6FF',
+        primaryBorder: '#DBEAFE',
+        underline: '#93C5FD',
+        text: '#27272A',
+        strong: '#0F172A',
+        muted: '#64748B',
+        surface: '#F8FAFC',
+        border: '#E2E8F0',
+        codeBg: '#0F172A',
+        codeBgInline: '#EFF6FF',
+        codeInlineColor: '#0038A8',
+        h2Style: 'pill'
+      },
+      graphite: {
+        id: 'graphite',
+        name: '石墨极简',
+        desc: '设计 · 科技评论',
+        primary: '#52525B',
+        primarySoft: '#F4F4F5',
+        primaryBorder: '#E4E4E7',
+        underline: '#A1A1AA',
+        text: '#3F3F46',
+        strong: '#18181B',
+        muted: '#71717A',
+        surface: '#FAFAFA',
+        border: '#E4E4E7',
+        codeBg: '#18181B',
+        codeBgInline: '#F4F4F5',
+        codeInlineColor: '#3F3F46',
+        h2Style: 'underline'
+      },
+      zenSage: {
+        id: 'zenSage',
+        name: '留白禅意',
+        desc: '深度随笔 · 版本手记',
+        primary: '#4A5D52',
+        primarySoft: '#F4F6F4',
+        primaryBorder: '#DCE3DE',
+        underline: '#B7C9BE',
+        text: '#333835',
+        strong: '#1F2622',
+        muted: '#6B7770',
+        surface: '#F7F8F6',
+        border: '#E3E7E4',
+        codeBg: '#1F2622',
+        codeBgInline: '#F4F6F4',
+        codeInlineColor: '#4A5D52',
+        h2Style: 'editorial'
+      },
+      oliveJournal: {
+        id: 'oliveJournal',
+        name: '橄榄手记',
+        desc: '内刊特稿 · 复盘研报',
+        primary: '#3F4F3C',
+        primarySoft: '#F6F7F4',
+        primaryBorder: '#DFE3D9',
+        underline: '#B8C4A8',
+        text: '#2C2F2B',
+        strong: '#1E1F23',
+        muted: '#6B7068',
+        surface: '#F7F7F5',
+        border: '#E5E5DF',
+        codeBg: '#1E1F23',
+        codeBgInline: '#F2F4EE',
+        codeInlineColor: '#3F4F3C',
+        h2Style: 'bar'
+      }
+    };
+
+    // ==============================
+    // 2. Preloaded Samples (Mode A & Mode B)
+    // ==============================
+    const SAMPLES = {
+      modeA: `:::intro
+这篇不是又一篇「AI 神器大合集」，而是一份**零预算**也能跑通的本地效率工作流拆解。如果你受够了动辄每月 \`$20\` 的订阅账单，这套 \`$0\` 成本的平替工作流可以直接抄作业。
+:::
+
+很多同学在搭自己的 AI 工作流时，第一步就掉进了「订阅陷阱」。不是工具不够多，而是我们在为**80% 用不上的冗余功能**付溢价。
+
+## 为什么你的工具栈越买越慢
+
+当一个流程需要跨四个付费 App 才能完成时，摩擦成本早就吞掉了省下来的时间。
+
+真正的效率杠杆，从来不是堆砌昂贵的 SaaS，而是用==单文件工具与轻量脚本==把高频痛点直接焊死。
+
+### 核心取舍原则
+
+- **数据留在本地**：纯 Markdown 或单文件 HTML，随时可迁移，不怕平台停服。
+- **按需触发，拒绝常驻**：不在后台养十几个吃内存的 Electron 客户端。
+- **能用开源就绝不续费**：优先选社区活跃、支持自托管或零门槛白嫖的方案。
+
+## 三套零成本平替方案对比
+
+下面是我这学期在写论文、做竞赛和写公众号时实测留下的组合，直接看对比：
+
+| 使用场景 | 常见付费方案 | 零五平替方案 | 每月成本 |
+| :--- | :--- | :--- | :--- |
+| 公众号排版 | 商业编辑器会员 | 单文件专属排版台 | 0 元 |
+| 文献精读与笔记 | 订阅制 AI 阅读器 | 开源本地知识库 + API 免费额度 | 0 元 |
+| 轻量数据看板 | BI 商业工具 | 1 小时 Vibe Coding 单页 HTML | 0 元 |
+
+:::tip
+**排坑提醒**：直接从 Notion 或飞书复制富文本到公众号后台，很容易出现行距塌陷和代码块换行错乱。粘贴前务必确保所有样式都是==全内联写法==，并且不含任何 \`div\` 标签。
+:::
+
+## 30 秒接入你的写作流
+
+如果你习惯在本地写 Markdown，可以顺手加一段极简的规范检查逻辑，确保每次发布前标点与结构干净利落：
+
+\`\`\`js
+// 校验生成的微信富文本是否包含禁用标签
+function lintWechatHtml(html) {
+  const forbidden = ['<div', '<style', 'var(--'];
+  return forbidden.filter(tag => html.includes(tag));
+}
+\`\`\`
+
+也可以参考 [微信公众平台官方文档](https://mp.weixin.qq.com/) 了解最新的图文素材规范。
+
+:::prompt 提示词 · PROMPT
+请帮我将下面这段零散的技术笔记，整理为「痛点引入 → 认知反转 → 模块化步骤 → 对比表格 → 复盘收尾」五段式公众号长文。
+
+要求：
+1. 保持客观克制的技术口吻，使用二元对照句式（不是……而是……），避免空泛口号与表情符号；
+2. 每段提炼 1-2 个核心关键词，用 ==关键词== 标记以便扫读；
+3. 所有数据、价格和模型参数使用行内代码 \`$0\`、\`321B\` 包裹，形成清爽的数据药丸视觉锚点；
+4. 结尾给出一句自然克制的思考收尾，不强行升华。
+:::
+
+:::quote
+工具的终点不是让你看起来更忙，而是把注意力重新还给思考本身。
+:::
+
+## 写在最后
+
+把工具栈做薄，把输出做厚。如果你也在折腾零预算的 AI 工作流，欢迎在评论区甩出你最近挖到的宝藏开源项目。`,
+
+      modeB: `:::intro
+把账号从「递归识海」改名为「数字学徒零五」的那个晚上，我盯着后台发了十分钟呆。这篇手记想聊聊，为什么我决定卸下宏大的名字，重新当回一个学徒。
+:::
+
+过去半年，我写过不少工具测评，也做过几个一小时拼出来的单页小应用。回头翻自己早期的文章，字里行间总有一种急于证明「我很懂」的紧绷感。
+
+后来我才慢慢意识到，真正让人愿意读完一篇长文的，==不是居高临下的结论，而是把踩过的坑如实摊开在桌面上的诚实==。
+
+## 名字轻一点，步子才能快一点
+
+「递归识海」听起来像一座建在云端的图书馆，庄重、宏大，但也带着一点不近人情的距离感。每次准备动笔写一篇轻量的小工具复盘，都会下意识觉得：这够得上那个名字吗？
+
+于是草稿箱越来越满，发布键却越按越慢。
+
+改名叫「数字学徒零五」之后，那种无形的包袱突然消失了。学徒意味着你不必假装无所不知，意味着你可以大方承认昨天写的脚本今天又报错了，也意味着每一次微小的实验都值得被记录。
+
+:::quote
+船只有在真正离岸之后，才知道风向。与其在码头上把航海图画得完美无缺，不如先造一艘能下水的小船。
+:::
+
+## 把注意力收回到具体的作品里
+
+技术圈从来不缺宏大叙事，缺的是能立刻解决眼前小麻烦的具体作品。
+
+接下来这个小角落会继续围绕四件具体的事慢慢打磨：把昂贵的工具做成**零预算平替**，把繁琐的学术与竞赛流程做成**可复用工作流**，把冒出来的灵感在**一小时内写成能跑的网页工具**，顺便在开源世界里帮大家提前排几个坑。
+
+不急着赶路，先把眼前的每一篇写干净。`
+    };
+
+    // ==============================
+    // 3. App State
+    // ==============================
+    const DEFAULT_STATE = {
+      markdown: SAMPLES.modeA,
+      themeId: 'zeroFiveEditorial',
+      pillar: '平替与白嫖工程',
+      fontFamily: 'sans', // 'sans' | 'serif'
+      fontSize: 15,       // 14 | 15 | 16
+      lineHeight: 1.9,    // 1.75 | 1.9 | 2.0
+      autoNumber: true,
+      brandHeader: true,
+      brandFooter: true,
+      footnotes: true,
+      autoPunct: true,
+      viewMode: 'mobile', // 'mobile' | 'desktop' | 'html'
+      showSettings: true,
+      mobileTab: 'editor' // 'editor' | 'preview' | 'settings'
+    };
+
+    let state = { ...DEFAULT_STATE };
+    let lastGeneratedHtml = '';
+    let toastTimer = null;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('zero_five_wechat_editor_v2');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = { ...DEFAULT_STATE, ...parsed };
+          if (!THEMES[state.themeId]) state.themeId = DEFAULT_STATE.themeId;
+        }
+      } catch (e) {
+        // Fallback silently in sandboxed environments
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('zero_five_wechat_editor_v2', JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage quota / sandbox restrictions
+      }
+    }
+
+    // ==============================
+    // 4. Punctuation Normalization (CJK-safe, protects URLs & inline code)
+    // ==============================
+    function normalizeChinesePunctuation(text) {
+      // Split by inline code `...` and markdown links [..](..) so we never touch code or URLs
+      const segments = text.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/g);
+      return segments.map((seg, idx) => {
+        if (idx % 2 === 1) return seg; // Protected inline code or link
+        let s = seg;
+        // Convert punctuation adjacent to CJK characters
+        s = s.replace(/([\u4e00-\u9fa5])\,/g, '$1，');
+        s = s.replace(/\,([\u4e00-\u9fa5])/g, '，$1');
+        s = s.replace(/([\u4e00-\u9fa5])\./g, '$1。');
+        s = s.replace(/([\u4e00-\u9fa5])\:/g, '$1：');
+        s = s.replace(/([\u4e00-\u9fa5])\;/g, '$1；');
+        s = s.replace(/([\u4e00-\u9fa5])\?/g, '$1？');
+        s = s.replace(/([\u4e00-\u9fa5])\!/g, '$1！');
+        s = s.replace(/\(([^()]*[\u4e00-\u9fa5][^()]*)\)/g, '（$1）');
+        return s;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==============================
+    // 5. Markdown -> WeChat 100% Inline HTML Engine
+    // (Zero <div>, Zero <style>, Zero var(--), Every text leaf in <span leaf="">)
+    // ==============================
+    function renderWechatHtml(mdText, cfg) {
+      const theme = THEMES[cfg.themeId] || THEMES.moyuTeal;
+      const fontStack = cfg.fontFamily === 'serif'
+        ? "'Noto Serif SC', Georgia, 'Songti SC', 'STSong', serif"
+        : "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
+
+      const footnotes = [];
+      let h2Counter = 0;
+
+      function addFootnote(label, url) {
+        const existingIdx = footnotes.findIndex(f => f.url === url);
+        if (existingIdx !== -1) return existingIdx + 1;
+        footnotes.push({ label, url });
+        return footnotes.length;
+      }
+
+      function formatInline(raw) {
+        let text = cfg.autoPunct ? normalizeChinesePunctuation(raw) : raw;
+        // Protect inline code first using placeholders
+        const codeTokens = [];
+        text = text.replace(/`([^`]+)`/g, (_, code) => {
+          const token = `@@CODE_${codeTokens.length}@@`;
+          codeTokens.push(
+            `<code style="font-family: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: ${Math.max(12.5, cfg.fontSize - 1.5)}px; background-color: ${theme.codeBgInline}; color: ${theme.codeInlineColor}; padding: 1px 6px; border-radius: 3px; margin: 0 2px;"><span leaf="">${escapeHtml(code)}</span></code>`
+          );
+          return token;
+        });
+
+        // Escape remaining HTML safely
+        text = escapeHtml(text);
+
+        // Links [label](url)
+        text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, (_, label, url) => {
+          if (cfg.footnotes) {
+            const num = addFootnote(label, url);
+            return `<span leaf="" style="color: ${theme.primary}; border-bottom: 1px solid ${theme.underline}; padding-bottom: 1px; font-weight: 500;">${label}</span><sup style="font-size: 11px; color: ${theme.primary}; margin-left: 2px; font-weight: 600;"><span leaf="">[${num}]</span></sup>`;
+          }
+          return `<a href="${url}" style="color: ${theme.primary}; text-decoration: underline;"><span leaf="">${label}</span></a>`;
+        });
+
+        // Keyword underline highlight ==keyword==
+        text = text.replace(/==([^=]+)==/g, (_, kw) => {
+          return `<span leaf="" style="border-bottom: 2px solid ${theme.underline}; padding-bottom: 2px; font-weight: 600; color: ${theme.strong};">${kw}</span>`;
+        });
+
+        // Bold **text**
+        text = text.replace(/\*\*([^*]+)\*\*/g, (_, b) => {
+          return `<strong style="font-weight: 700; color: ${theme.strong};"><span leaf="">${b}</span></strong>`;
+        });
+
+        // Italic *text*
+        text = text.replace(/\*([^*]+)\*/g, (_, it) => {
+          return `<em style="font-style: italic; color: ${theme.muted};"><span leaf="">${it}</span></em>`;
+        });
+
+        // Strikethrough ~~text~~
+        text = text.replace(/~~([^~]+)~~/g, (_, del) => {
+          return `<span leaf="" style="text-decoration: line-through; color: ${theme.muted};">${del}</span>`;
+        });
+
+        // Wrap plain text runs outside tags in <span leaf="">
+        // Split by HTML tags or code tokens
+        const parts = text.split(/(<[^>]+>|@@CODE_\d+@@)/g);
+        let insideLeaf = false;
+        let out = '';
+        for (let i = 0; i < parts.length; i++) {
+          const part = parts[i];
+          if (!part) continue;
+          if (part.startsWith('@@CODE_')) {
+            const idx = parseInt(part.replace('@@CODE_', '').replace('@@', ''), 10);
+            out += codeTokens[idx] || '';
+          } else if (part.startsWith('<')) {
+            if (part.includes('leaf=""')) insideLeaf = true;
+            if (part === '</span>' && insideLeaf) insideLeaf = false;
+            out += part;
+          } else {
+            out += insideLeaf ? part : `<span leaf="">${part}</span>`;
+          }
+        }
+        return out;
+      }
+
+      function renderH2(titleText) {
+        h2Counter += 1;
+        let numStr = String(h2Counter).padStart(2, '0');
+        let cleanTitle = titleText;
+        const existingNum = titleText.match(/^(\d{1,2})[\s.、/]+(.*)$/);
+        if (cfg.autoNumber && existingNum) {
+          numStr = existingNum[1].padStart(2, '0');
+          cleanTitle = existingNum[2].trim();
+        }
+        const safeTitle = formatInline(cleanTitle);
+
+        if (theme.h2Style === 'serifRule') {
+          const numTag = cfg.autoNumber
+            ? `<span leaf="" style="font-family: 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 13px; font-weight: 600; color: ${theme.muted}; margin-right: 10px; vertical-align: middle;">${numStr}</span>`
+            : '';
+          const topHr = h2Counter > 1
+            ? `<section style="border-top: 1px solid ${theme.border}; margin: 0 0 22px 0; height: 0;"></section>`
+            : '';
+          return `<section style="margin: ${h2Counter > 1 ? '26px' : '24px'} 0 12px 0;">${topHr}<p style="margin: 0; font-family: 'Noto Serif SC', 'Songti SC', STSong, Georgia, serif; font-size: ${cfg.fontSize + 7}px; font-weight: 700; line-height: 1.4; color: ${theme.primary};">${numTag}<span style="vertical-align: middle;">${safeTitle}</span></p></section>`;
+        }
+
+        if (theme.h2Style === 'cleanBlue') {
+          const numTag = cfg.autoNumber
+            ? `<span leaf="" style="font-family: 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; color: ${theme.primary}; background-color: ${theme.primarySoft}; border: 1px solid ${theme.primaryBorder}; padding: 1px 6px; border-radius: 4px; margin-right: 8px; vertical-align: middle;">${numStr}</span>`
+            : '';
+          return `<section style="margin: 28px 0 14px 0;"><p style="margin: 0; font-size: ${cfg.fontSize + 3}px; font-weight: 700; color: #20242C; line-height: 1.45;">${numTag}<span style="vertical-align: middle; border-bottom: 2px solid ${theme.underline}; padding-bottom: 2px;">${safeTitle}</span></p></section>`;
+        }
+
+        if (theme.h2Style === 'pill') {
+          const badge = cfg.autoNumber
+            ? `<span leaf="" style="display: inline-block; background-color: ${theme.primary}; color: #FFFFFF; font-family: Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 4px; margin-right: 8px; vertical-align: middle; letter-spacing: 0.04em;">${numStr}</span>`
+            : '';
+          return `<section style="margin: 30px 0 14px 0; padding-bottom: 8px; border-bottom: 1px solid ${theme.primaryBorder};"><p style="margin: 0; font-size: ${cfg.fontSize + 3}px; font-weight: 700; color: ${theme.strong}; line-height: 1.45;">${badge}<span style="vertical-align: middle;">${safeTitle}</span></p></section>`;
+        }
+
+        if (theme.h2Style === 'bar') {
+          const numTag = cfg.autoNumber
+            ? `<span leaf="" style="font-family: Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; color: ${theme.primary}; margin-right: 8px; opacity: 0.85;">${numStr}</span>`
+            : '';
+          return `<section style="margin: 30px 0 14px 0; padding: 4px 0 4px 12px; border-left: 3.5px solid ${theme.primary};"><p style="margin: 0; font-size: ${cfg.fontSize + 3}px; font-weight: 700; color: ${theme.strong}; line-height: 1.45;">${numTag}${safeTitle}</p></section>`;
+        }
+
+        if (theme.h2Style === 'editorial') {
+          const numHeader = cfg.autoNumber
+            ? `<p style="margin: 0 0 4px 0; font-family: Menlo, Monaco, Consolas, monospace; font-size: 11px; letter-spacing: 0.14em; color: ${theme.primary}; font-weight: 600;"><span leaf="">SECTION ${numStr}</span></p>`
+            : '';
+          return `<section style="margin: 32px 0 16px 0; padding-top: 8px;">${numHeader}<p style="margin: 0; font-size: ${cfg.fontSize + 3}px; font-weight: 700; color: ${theme.strong}; line-height: 1.45;">${safeTitle}</p><section style="width: 28px; height: 2px; background-color: ${theme.primary}; margin-top: 8px;"></section></section>`;
+        }
+
+        // 'underline'
+        const numPrefix = cfg.autoNumber
+          ? `<span leaf="" style="font-family: Menlo, Monaco, Consolas, monospace; font-size: 13px; color: ${theme.muted}; margin-right: 8px;">${numStr} /</span>`
+          : '';
+        return `<section style="margin: 30px 0 14px 0; padding-bottom: 8px; border-bottom: 1.5px solid ${theme.border};"><p style="margin: 0; font-size: ${cfg.fontSize + 3}px; font-weight: 700; color: ${theme.strong}; line-height: 1.45;">${numPrefix}${safeTitle}</p></section>`;
+      }
+
+      function renderH3(titleText) {
+        return `<section style="margin: 22px 0 10px 0;"><p style="margin: 0; font-size: ${cfg.fontSize + 1}px; font-weight: 700; color: ${theme.primary}; line-height: 1.5;"><span leaf="" style="margin-right: 6px; opacity: 0.7;">▪</span>${formatInline(titleText)}</p></section>`;
+      }
+
+      const lines = mdText.replace(/\r\n/g, '\n').split('\n');
+      const blocks = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i];
+        const trimmed = line.trim();
+
+        // Skip blank lines
+        if (!trimmed) {
+          i++;
+          continue;
+        }
+
+        // Custom callout blocks: :::intro, :::quote, :::tip, :::prompt [optional title]
+        const calloutMatch = trimmed.match(/^:::(intro|quote|tip|prompt)(?:\s+(.*))?$/);
+        if (calloutMatch) {
+          const kind = calloutMatch[1];
+          const customTitle = (calloutMatch[2] || '').trim();
+          const innerLines = [];
+          i++;
+          while (i < lines.length && lines[i].trim() !== ':::') {
+            innerLines.push(lines[i]);
+            i++;
+          }
+          i++; // consume closing :::
+
+          if (kind === 'prompt') {
+            const promptTitle = customTitle || '提示词 · PROMPT';
+            const promptBg = theme.promptBg || theme.surface;
+            const promptBorder = theme.promptBorder || theme.border;
+            const promptParagraphs = innerLines
+              .map(l => l.trim())
+              .map(l => l
+                ? `<p style="margin: 0 0 10px 0; font-size: ${Math.max(13, cfg.fontSize - 1.5)}px; line-height: 1.75; color: ${theme.text};">${formatInline(l)}</p>`
+                : `<p style="margin: 0 0 6px 0; font-size: 6px; line-height: 1;"><span leaf="">&nbsp;</span></p>`
+              ).join('');
+            blocks.push(
+              `<section style="margin: 24px 0; border: 1px solid ${promptBorder}; border-radius: 8px; overflow: hidden; background-color: ${promptBg};">` +
+              `<section style="margin: 0; padding: 10px 16px; border-bottom: 1px solid ${promptBorder}; line-height: 1.5;">` +
+              `<table style="width: 100%; border-collapse: collapse; margin: 0; border: 0;"><tbody><tr>` +
+              `<td style="padding: 0; border: 0; text-align: left;"><span leaf="" style="color: ${theme.primary}; font-size: 12px; font-weight: 700; letter-spacing: 1px;">${escapeHtml(promptTitle)}</span></td>` +
+              `<td style="padding: 0; border: 0; text-align: right;"><span leaf="" style="color: ${theme.muted}; font-size: 11px; letter-spacing: 0;">上下滑动查看全文</span></td>` +
+              `</tr></tbody></table></section>` +
+              `<section style="height: 200px; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 16px;">${promptParagraphs}</section>` +
+              `</section>`
+            );
+            continue;
+          }
+
+          const bodyHtml = innerLines
+            .map(l => l.trim())
+            .filter(Boolean)
+            .map(l => `<p style="margin: 0 0 6px 0; font-size: ${cfg.fontSize - 0.5}px; line-height: 1.75; color: ${theme.text};">${formatInline(l)}</p>`)
+            .join('');
+
+          if (kind === 'intro') {
+            blocks.push(
+              `<section style="margin: 16px 0 22px 0; padding: 14px 16px; background-color: ${theme.primarySoft}; border-left: 3px solid ${theme.primary}; border-radius: 0 8px 8px 0;">` +
+              `<p style="margin: 0 0 6px 0; font-family: Menlo, Monaco, Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: ${theme.primary};"><span leaf="">TL;DR · 核心导语</span></p>` +
+              `${bodyHtml}</section>`
+            );
+          } else if (kind === 'quote') {
+            const quoteBody = innerLines
+              .map(l => l.trim())
+              .filter(Boolean)
+              .map(l => `<p style="margin: 0; font-family: 'Noto Serif SC', Georgia, serif; font-size: ${cfg.fontSize + 0.5}px; font-weight: 600; line-height: 1.8; color: ${theme.strong}; text-align: center;">${formatInline(l)}</p>`)
+              .join('');
+            blocks.push(
+              `<section style="margin: 24px 0; padding: 18px 20px; border-top: 1px solid ${theme.border}; border-bottom: 1px solid ${theme.border}; background-color: ${theme.surface};">` +
+              `<p style="margin: 0 0 6px 0; text-align: center; font-family: Georgia, serif; font-size: 20px; line-height: 1; color: ${theme.primary};"><span leaf="">“</span></p>` +
+              `${quoteBody}</section>`
+            );
+          } else {
+            blocks.push(
+              `<section style="margin: 18px 0; padding: 13px 15px; background-color: ${theme.surface}; border: 1px solid ${theme.border}; border-left: 3px solid ${theme.primary}; border-radius: 6px;">` +
+              `${bodyHtml}</section>`
+            );
+          }
+          continue;
+        }
+
+        // Fenced Code Block
+        if (trimmed.startsWith('```')) {
+          const lang = trimmed.slice(3).trim() || 'code';
+          const codeLines = [];
+          i++;
+          while (i < lines.length && !lines[i].trim().startsWith('```')) {
+            codeLines.push(lines[i]);
+            i++;
+          }
+          i++; // consume closing ```
+          const escapedCode = escapeHtml(codeLines.join('\n'));
+          blocks.push(
+            `<section style="margin: 18px 0; border-radius: 8px; overflow: hidden; background-color: ${theme.codeBg};">` +
+            `<section style="padding: 8px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center;">` +
+            `<span leaf="" style="font-family: Menlo, Monaco, Consolas, monospace; font-size: 11px; color: #94A3B8; letter-spacing: 0.05em;">${escapeHtml(lang.toUpperCase())}</span>` +
+            `</section>` +
+            `<pre style="margin: 0; padding: 14px; overflow-x: auto; white-space: pre; font-family: Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.65; color: #E2E8F0;"><code style="font-family: Menlo, Monaco, Consolas, monospace;"><span leaf="">${escapedCode}</span></code></pre>` +
+            `</section>`
+          );
+          continue;
+        }
+
+        // Headings
+        if (/^####\s+/.test(trimmed)) {
+          blocks.push(renderH3(trimmed.replace(/^####\s+/, '')));
+          i++;
+          continue;
+        }
+        if (/^###\s+/.test(trimmed)) {
+          blocks.push(renderH3(trimmed.replace(/^###\s+/, '')));
+          i++;
+          continue;
+        }
+        if (/^##\s+/.test(trimmed)) {
+          blocks.push(renderH2(trimmed.replace(/^##\s+/, '')));
+          i++;
+          continue;
+        }
+        if (/^#\s+/.test(trimmed)) {
+          const h1Text = trimmed.replace(/^#\s+/, '');
+          blocks.push(`<section style="margin: 10px 0 20px 0;"><p style="margin: 0; font-size: ${cfg.fontSize + 6}px; font-weight: 700; color: ${theme.strong}; line-height: 1.4;">${formatInline(h1Text)}</p></section>`);
+          i++;
+          continue;
+        }
+
+        // Horizontal Rule
+        if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+          blocks.push(`<section style="margin: 26px auto; text-align: center; color: ${theme.muted}; font-size: 12px; letter-spacing: 0.5em;"><span leaf="">· · ·</span></section>`);
+          i++;
+          continue;
+        }
+
+        // Skip HTML / Obsidian plugin comments (e.g. <!-- vml ... -->)
+        if (trimmed.startsWith('<!--')) {
+          while (i < lines.length && !lines[i].includes('-->')) {
+            i++;
+          }
+          i++;
+          continue;
+        }
+
+        // Obsidian wiki-link image ![[filename.jpg]]
+        const obsidianImgMatch = trimmed.match(/^!\[\[([^\]]+)\]\]$/);
+        if (obsidianImgMatch) {
+          const imgName = obsidianImgMatch[1].split('|')[0].trim();
+          blocks.push(
+            `<section style="margin: 22px 0; padding: 14px 16px; border: 1px dashed ${theme.primaryBorder}; border-radius: 8px; background-color: ${theme.surface}; text-align: center;">` +
+            `<p style="margin: 0; font-family: 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12px; color: ${theme.muted};"><span leaf="">[配图占位：${escapeHtml(imgName)} · 请在微信后台上传替换]</span></p>` +
+            `</section>`
+          );
+          i++;
+          continue;
+        }
+
+        // Image ![alt](url)
+        const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+        if (imgMatch) {
+          const alt = imgMatch[1];
+          const src = imgMatch[2];
+          const caption = alt
+            ? `<p style="margin: 8px 0 0 0; text-align: center; font-size: 12px; color: ${theme.muted};"><span leaf="">${escapeHtml(alt)}</span></p>`
+            : '';
+          blocks.push(`<section style="margin: 24px 0; text-align: center;"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" style="max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 8px;" />${caption}</section>`);
+          i++;
+          continue;
+        }
+
+        // Blockquote > ...
+        if (trimmed.startsWith('>')) {
+          const qLines = [];
+          while (i < lines.length && lines[i].trim().startsWith('>')) {
+            qLines.push(lines[i].trim().replace(/^>\s?/, ''));
+            i++;
+          }
+          const qHtml = qLines
+            .filter(Boolean)
+            .map(l => `<p style="margin: 0 0 6px 0; font-size: ${cfg.fontSize - 0.5}px; line-height: 1.75; color: ${theme.muted};">${formatInline(l)}</p>`)
+            .join('');
+          blocks.push(`<section style="margin: 16px 0; padding: 10px 14px; border-left: 3px solid ${theme.primaryBorder}; background-color: ${theme.surface}; border-radius: 0 6px 6px 0;">${qHtml}</section>`);
+          continue;
+        }
+
+        // Markdown Table
+        if (trimmed.startsWith('|') && i + 1 < lines.length && /^\|?[\s:-]+\|/.test(lines[i + 1].trim())) {
+          const parseRow = rowStr => rowStr.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+          const headers = parseRow(lines[i]);
+          i += 2; // skip header and separator
+          const rows = [];
+          while (i < lines.length && lines[i].trim().startsWith('|')) {
+            rows.push(parseRow(lines[i]));
+            i++;
+          }
+          const thHtml = headers.map(h =>
+            `<th style="padding: 9px 10px; text-align: left; font-weight: 600; color: ${theme.strong}; background-color: ${theme.primarySoft}; border: 1px solid ${theme.border}; font-size: 13px;">${formatInline(h)}</th>`
+          ).join('');
+          const trHtml = rows.map((r, rIdx) => {
+            const bg = rIdx % 2 === 1 ? theme.surface : '#FFFFFF';
+            const tds = headers.map((_, cIdx) =>
+              `<td style="padding: 8px 10px; border: 1px solid ${theme.border}; background-color: ${bg}; color: ${theme.text}; font-size: 13px; line-height: 1.6;">${formatInline(r[cIdx] || '')}</td>`
+            ).join('');
+            return `<tr>${tds}</tr>`;
+          }).join('');
+          blocks.push(
+            `<section style="margin: 18px 0; overflow-x: auto;">` +
+            `<table style="width: 100%; border-collapse: collapse; margin: 0; font-size: 13px;"><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table>` +
+            `</section>`
+          );
+          continue;
+        }
+
+        // Unordered List (- or *)
+        if (/^[-*]\s+/.test(trimmed)) {
+          const items = [];
+          while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+            items.push(lines[i].trim().replace(/^[-*]\s+/, ''));
+            i++;
+          }
+          const itemsHtml = items.map(item =>
+            `<p style="margin: 0 0 8px 0; padding-left: 16px; text-indent: -12px; font-size: ${cfg.fontSize}px; line-height: ${cfg.lineHeight}; color: ${theme.text};">` +
+            `<span leaf="" style="color: ${theme.primary}; font-weight: 700; margin-right: 6px;">•</span>${formatInline(item)}</p>`
+          ).join('');
+          blocks.push(`<section style="margin: 14px 0 18px 0; padding-left: 2px;">${itemsHtml}</section>`);
+          continue;
+        }
+
+        // Ordered List (1. 2. ...)
+        if (/^\d+\.\s+/.test(trimmed)) {
+          const items = [];
+          while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+            items.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
+            i++;
+          }
+          const itemsHtml = items.map((item, idx) =>
+            `<p style="margin: 0 0 9px 0; padding-left: 26px; text-indent: -26px; font-size: ${cfg.fontSize}px; line-height: ${cfg.lineHeight}; color: ${theme.text};">` +
+            `<span leaf="" style="display: inline-block; width: 26px; font-family: Menlo, Monaco, Consolas, monospace; font-size: 12px; font-weight: 700; color: ${theme.primary};">${String(idx + 1).padStart(2, '0')}.</span>${formatInline(item)}</p>`
+          ).join('');
+          blocks.push(`<section style="margin: 14px 0 18px 0;">${itemsHtml}</section>`);
+          continue;
+        }
+
+        // Standard Paragraph (with guaranteed forward progress to prevent infinite loops)
+        const paraLines = [];
+        while (i < lines.length && lines[i].trim()) {
+          const cur = lines[i].trim();
+          if (paraLines.length > 0 && /^(#{1,4}\s+|[-*]\s+|\d+\.\s+|>|```|:::|\||---|\*\*\*|!\[|<!--)/.test(cur)) {
+            break;
+          }
+          paraLines.push(cur);
+          i++;
+        }
+        if (paraLines.length === 0) {
+          i++;
+          continue;
+        }
+        const paraContent = paraLines.join(' ');
+        blocks.push(
+          `<p style="margin: 0 0 16px 0; font-size: ${cfg.fontSize}px; line-height: ${cfg.lineHeight}; color: ${theme.text}; letter-spacing: 0.02em; text-align: left;">${formatInline(paraContent)}</p>`
+        );
+      }
+
+      // Optional Brand Header (数字学徒零五)
+      const headerHtml = cfg.brandHeader
+        ? `<section style="margin: 0 0 22px 0; padding: 12px 14px; border-bottom: 1px solid ${theme.border}; background-color: ${theme.surface}; border-radius: 8px;">` +
+          `<table style="width: 100%; border-collapse: collapse; margin: 0; border: 0;"><tbody><tr>` +
+          `<td style="padding: 0; border: 0; vertical-align: middle;">` +
+          `<p style="margin: 0; font-family: Menlo, Monaco, Consolas, monospace; font-size: 10px; letter-spacing: 0.14em; color: ${theme.muted};"><span leaf="">ZERO FIVE · 数字学徒零五</span></p>` +
+          `<p style="margin: 3px 0 0 0; font-size: 13px; font-weight: 700; color: ${theme.strong};"><span leaf="">${escapeHtml(cfg.pillar)}</span></p>` +
+          `</td>` +
+          `<td style="padding: 0; border: 0; text-align: right; vertical-align: middle; width: 42px;">` +
+          `<span leaf="" style="display: inline-block; font-family: Menlo, Monaco, Consolas, monospace; font-size: 11px; font-weight: 700; color: #FFFFFF; background-color: ${theme.primary}; padding: 3px 8px; border-radius: 4px;">05</span>` +
+          `</td>` +
+          `</tr></tbody></table></section>`
+        : '';
+
+      // Optional Footnotes Reference Section
+      let footnotesHtml = '';
+      if (cfg.footnotes && footnotes.length > 0) {
+        const refItems = footnotes.map((fn, idx) =>
+          `<p style="margin: 0 0 6px 0; font-size: 12px; line-height: 1.6; color: ${theme.muted}; word-break: break-all;">` +
+          `<span leaf="" style="font-family: Menlo, Monaco, Consolas, monospace; color: ${theme.primary}; font-weight: 600; margin-right: 4px;">[${idx + 1}]</span>` +
+          `<span leaf="">${escapeHtml(fn.label)}：${escapeHtml(fn.url)}</span>` +
+          `</p>`
+        ).join('');
+        footnotesHtml =
+          `<section style="margin: 28px 0 18px 0; padding-top: 14px; border-top: 1px dashed ${theme.border};">` +
+          `<p style="margin: 0 0 8px 0; font-family: Menlo, Monaco, Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: ${theme.muted};"><span leaf="">REFERENCES · 参考链接</span></p>` +
+          `${refItems}</section>`;
+      }
+
+      // Optional Brand Footer (数字学徒零五)
+      const footerHtml = cfg.brandFooter
+        ? `<section style="margin: 28px 0 8px 0; padding: 16px; background-color: ${theme.surface}; border: 1px solid ${theme.border}; border-radius: 8px;">` +
+          `<p style="margin: 0 0 4px 0; font-size: 13.5px; font-weight: 700; color: ${theme.strong};"><span leaf="">数字学徒零五</span></p>` +
+          `<p style="margin: 0 0 10px 0; font-size: 12.5px; line-height: 1.65; color: ${theme.muted};"><span leaf="">作者：零五 · 专注零预算 AI 工作流、开源平替与 1 小时 Vibe Coding 实验。</span></p>` +
+          `<p style="margin: 0; font-size: 12px; color: ${theme.primary}; font-weight: 600;"><span leaf="">如果这篇对你有启发，欢迎点个在看或转发给正在折腾效率工具的朋友。</span></p>` +
+          `</section>`
+        : '';
+
+      return `<section style="max-width: 677px; margin: 0 auto; padding: 18px 16px; font-family: ${fontStack}; font-size: ${cfg.fontSize}px; line-height: ${cfg.lineHeight}; color: ${theme.text}; word-break: break-word; background-color: ${theme.canvasBg || '#FFFFFF'};">` +
+        headerHtml +
+        blocks.join('') +
+        footnotesHtml +
+        footerHtml +
+        `</section>`;
+    }
+
+    // ==============================
+    // 6. WeChat Compatibility Auditor
+    // ==============================
+    function auditWechatHtml(html) {
+      const markupOnly = html.replace(/<pre[\s\S]*?<\/pre>/gi, '').replace(/<code[\s\S]*?<\/code>/gi, '');
+      const issues = [];
+      if (/<div[\s>]/i.test(markupOnly)) issues.push('检测到 <div> 标签');
+      if (/<style[\s>]/i.test(markupOnly)) issues.push('检测到 <style> 标签');
+      if (/style="[^"]*var\(--/i.test(html)) issues.push('检测到 CSS 变量');
+      if (/style="[^"]*position\s*:\s*(fixed|absolute|sticky)/i.test(html)) issues.push('检测到禁用定位属性');
+      const hasLeaf = html.includes('leaf=""');
+      return {
+        ok: issues.length === 0 && hasLeaf,
+        issues
+      };
+    }
+
+    // ==============================
+    // 7. UI Rendering & Synchronization
+    // ==============================
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      toastText.textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('toast-enter');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+
+    function renderThemeGrid() {
+      const grid = document.getElementById('themeGrid');
+      grid.innerHTML = Object.values(THEMES).map(t => {
+        const active = t.id === state.themeId;
+        return `
+          <button type="button" data-theme-id="${t.id}" class="theme-card text-left p-2.5 rounded-lg border transition cursor-pointer ${
+            active ? 'border-[#111113] bg-[#FAFAFA] ring-1 ring-[#111113]' : 'border-[#E5E4DF] bg-white hover:border-[#A1A1AA]'
+          }">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${t.primary};"></span>
+              <span class="text-xs font-semibold text-[#18181B] truncate">${t.name}</span>
+            </div>
+            <div class="text-[10px] text-[#71717A] truncate">${t.desc}</div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.theme-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.themeId = btn.dataset.themeId;
+          renderThemeGrid();
+          updateAll();
+        });
+      });
+    }
+
+    function syncControlStates() {
+      document.getElementById('pillarSelect').value = state.pillar;
+      document.getElementById('optAutoNumber').checked = state.autoNumber;
+      document.getElementById('optBrandHeader').checked = state.brandHeader;
+      document.getElementById('optBrandFooter').checked = state.brandFooter;
+      document.getElementById('optFootnotes').checked = state.footnotes;
+      document.getElementById('optAutoPunct').checked = state.autoPunct;
+
+      document.querySelectorAll('.font-opt-btn').forEach(b => {
+        const active = b.dataset.font === state.fontFamily;
+        b.className = `font-opt-btn px-2 py-1 rounded text-[11px] font-medium transition ${active ? 'bg-white text-[#111113] shadow-sm' : 'text-[#52525B]'}`;
+      });
+      document.querySelectorAll('.size-opt-btn').forEach(b => {
+        const active = Number(b.dataset.size) === state.fontSize;
+        b.className = `size-opt-btn px-2 py-1 rounded text-[11px] font-medium transition ${active ? 'bg-white text-[#111113] shadow-sm' : 'text-[#52525B]'}`;
+      });
+      document.querySelectorAll('.lh-opt-btn').forEach(b => {
+        const active = Number(b.dataset.lh) === state.lineHeight;
+        b.className = `lh-opt-btn px-2 py-1 rounded text-[11px] font-medium transition ${active ? 'bg-white text-[#111113] shadow-sm' : 'text-[#52525B]'}`;
+      });
+
+      // Preview View Mode (Desktop)
+      const previewContainer = document.getElementById('previewContainer');
+      const htmlSourceContainer = document.getElementById('htmlSourceContainer');
+      const btnMobile = document.getElementById('btnViewMobile');
+      const btnDesktop = document.getElementById('btnViewDesktop');
+      const btnHtml = document.getElementById('btnViewHtml');
+
+      [btnMobile, btnDesktop, btnHtml].forEach(b => {
+        b.classList.remove('bg-white', 'text-[#111113]', 'shadow-sm');
+        b.classList.add('text-[#52525B]');
+      });
+
+      if (state.viewMode === 'html') {
+        previewContainer.classList.add('hidden');
+        htmlSourceContainer.classList.remove('hidden');
+        btnHtml.classList.add('bg-white', 'text-[#111113]', 'shadow-sm');
+        btnHtml.classList.remove('text-[#52525B]');
+      } else {
+        previewContainer.classList.remove('hidden');
+        htmlSourceContainer.classList.add('hidden');
+        if (state.viewMode === 'mobile') {
+          previewContainer.classList.remove('max-w-[680px]');
+          previewContainer.classList.add('max-w-[390px]');
+          btnMobile.classList.add('bg-white', 'text-[#111113]', 'shadow-sm');
+          btnMobile.classList.remove('text-[#52525B]');
+        } else {
+          previewContainer.classList.remove('max-w-[390px]');
+          previewContainer.classList.add('max-w-[680px]');
+          btnDesktop.classList.add('bg-white', 'text-[#111113]', 'shadow-sm');
+          btnDesktop.classList.remove('text-[#52525B]');
+        }
+      }
+
+      // Responsive layout & settings drawer
+      applyResponsivePanes();
+    }
+
+    function applyResponsivePanes() {
+      const isDesktop = window.innerWidth >= 1024;
+      const paneEditor = document.getElementById('paneEditor');
+      const panePreview = document.getElementById('panePreview');
+      const paneSettings = document.getElementById('paneSettings');
+
+      if (isDesktop) {
+        paneEditor.classList.remove('hidden');
+        paneEditor.classList.add('flex');
+        panePreview.classList.remove('hidden');
+        panePreview.classList.add('flex');
+        if (state.showSettings) {
+          paneSettings.classList.remove('hidden');
+          paneSettings.classList.add('flex');
+        } else {
+          paneSettings.classList.add('hidden');
+          paneSettings.classList.remove('flex');
+        }
+      } else {
+        [paneEditor, panePreview, paneSettings].forEach(p => {
+          p.classList.add('hidden');
+          p.classList.remove('flex');
+        });
+        const activePane = state.mobileTab === 'editor'
+          ? paneEditor
+          : state.mobileTab === 'preview' ? panePreview : paneSettings;
+        activePane.classList.remove('hidden');
+        activePane.classList.add('flex');
+
+        document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+          const active = btn.dataset.mobileTab === state.mobileTab;
+          btn.className = `mobile-tab-btn px-2.5 py-1 text-xs font-medium rounded-md transition ${active ? 'bg-white text-[#111113] shadow-sm' : 'text-[#52525B]'}`;
+        });
+      }
+    }
+
+    function updateAll() {
+      const md = state.markdown;
+      lastGeneratedHtml = renderWechatHtml(md, state);
+
+      // Render preview & source
+      document.getElementById('wechatOutput').innerHTML = lastGeneratedHtml;
+      document.getElementById('htmlSourceCode').textContent = lastGeneratedHtml;
+      document.getElementById('previewThemeLabel').textContent = (THEMES[state.themeId] || THEMES.moyuTeal).name;
+
+      // Update Stats
+      const plainText = md.replace(/[#*`>|:=-]/g, '').replace(/\s+/g, '');
+      const charCount = plainText.length;
+      const readMin = Math.max(1, Math.ceil(charCount / 380));
+      const h2Count = (md.match(/^##\s+/gm) || []).length;
+      document.getElementById('statChars').textContent = `${charCount} 字`;
+      document.getElementById('statReadTime').textContent = `约 ${readMin} 分钟读完`;
+      document.getElementById('statSections').textContent = `${h2Count} 个章节`;
+
+      // Audit WeChat Compliance
+      const audit = auditWechatHtml(lastGeneratedHtml);
+      const lintBadge = document.getElementById('lintBadge');
+      const lintDetails = document.getElementById('lintDetails');
+      if (audit.ok) {
+        lintBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium';
+        lintBadge.innerHTML = '<i data-lucide="shield-check" class="w-3 h-3"></i><span>微信规范通过</span>';
+        lintDetails.innerHTML = '<span>零 &lt;div&gt; 标签</span><span>零 &lt;style&gt; 依赖</span><span>全 &lt;span leaf=""&gt; 包裹</span>';
+      } else {
+        lintBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-medium';
+        lintBadge.innerHTML = '<i data-lucide="alert-triangle" class="w-3 h-3"></i><span>发现规范提示</span>';
+        lintDetails.textContent = audit.issues.join(' · ');
+      }
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+      saveState();
+    }
+
+    // ==============================
+    // 8. Editor Insertion Helpers
+    // ==============================
+    function insertSnippet(type) {
+      const ta = document.getElementById('mdInput');
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const selected = ta.value.slice(start, end);
+      let replacement = '';
+
+      switch (type) {
+        case 'h2':
+          replacement = `\n## ${selected || '新章节标题'}\n`;
+          break;
+        case 'h3':
+          replacement = `\n### ${selected || '小节标题'}\n`;
+          break;
+        case 'bold':
+          replacement = `**${selected || '核心结论'}**`;
+          break;
+        case 'highlight':
+          replacement = `==${selected || '关键词高亮'}==`;
+          break;
+        case 'intro':
+          replacement = `\n:::intro\n${selected || '用两句话概括这篇文章解决的具体痛点与核心结论。'}\n:::\n`;
+          break;
+        case 'quote':
+          replacement = `\n:::quote\n${selected || '在这里写一句值得读者停下来思考的金句。'}\n:::\n`;
+          break;
+        case 'tip':
+          replacement = `\n:::tip\n**排坑提醒**：${selected || '记录一个容易踩坑的细节或前提条件。'}\n:::\n`;
+          break;
+        case 'prompt':
+          replacement = `\n:::prompt 提示词 · PROMPT\n${selected || '在这里粘贴完整提示词或长模板，手机端微信会自动呈现为固定高度 200px 的可上下滑动阅读盒。'}\n:::\n`;
+          break;
+        case 'code':
+          replacement = `\n\`\`\`js\n${selected || '// 在这里粘贴可直接运行的代码'}\n\`\`\`\n`;
+          break;
+        case 'table':
+          replacement = `\n| 对比维度 | 常规方案 | 零五平替方案 |\n| :--- | :--- | :--- |\n| 成本 | 付费订阅 | 免费开源 |\n| 迁移性 | 平台绑定 | 本地单文件 |\n`;
+          break;
+      }
+
+      ta.value = ta.value.slice(0, start) + replacement + ta.value.slice(end);
+      state.markdown = ta.value;
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = start + replacement.length;
+      updateAll();
+    }
+
+    // ==============================
+    // 9. Copy & Export Actions (WeChat Rich Text + HTML Fallback)
+    // ==============================
+    function selectPreviewNode() {
+      const previewEl = document.getElementById('wechatOutput');
+      if (!previewEl) return false;
+      // Ensure preview pane is visible on mobile/html-source view
+      if (state.viewMode === 'html') {
+        state.viewMode = 'mobile';
+        syncControlStates();
+      }
+      if (window.innerWidth < 1024 && state.mobileTab !== 'preview') {
+        state.mobileTab = 'preview';
+        syncControlStates();
+      }
+      const range = document.createRange();
+      range.selectNodeContents(previewEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return true;
+    }
+
+    async function copyForWechat() {
+      const html = lastGeneratedHtml;
+      const previewEl = document.getElementById('wechatOutput');
+      const plain = (previewEl && previewEl.innerText) ? previewEl.innerText : state.markdown;
+
+      // Strategy 1 (Most reliable for WeChat MP Editor, works in iframes & file://):
+      // Intercept native copy event and inject exact text/html + text/plain directly into OS clipboard
+      let intercepted = false;
+      const onCopy = (e) => {
+        if (e.clipboardData) {
+          e.preventDefault();
+          e.clipboardData.setData('text/html', html);
+          e.clipboardData.setData('text/plain', plain);
+          intercepted = true;
+        }
+      };
+      try {
+        document.addEventListener('copy', onCopy);
+        selectPreviewNode();
+        const ok = document.execCommand('copy');
+        document.removeEventListener('copy', onCopy);
+        const sel = window.getSelection();
+        if (sel) sel.removeAllRanges();
+        if (ok && intercepted) {
+          showToast('已复制微信富文本，直接去公众号编辑器 Ctrl+V 粘贴');
+          return;
+        }
+      } catch (err) {
+        document.removeEventListener('copy', onCopy);
+      }
+
+      // Strategy 2: Async Clipboard API with text/html Blob
+      if (navigator.clipboard && window.ClipboardItem) {
+        try {
+          const htmlBlob = new Blob([html], { type: 'text/html' });
+          const textBlob = new Blob([plain], { type: 'text/plain' });
+          await navigator.clipboard.write([
+            new ClipboardItem({ 'text/html': htmlBlob, 'text/plain': textBlob })
+          ]);
+          showToast('已复制微信富文本，直接去公众号编辑器 Ctrl+V 粘贴');
+          return;
+        } catch (err) {
+          // Continue to manual selection fallback
+        }
+      }
+
+      // Strategy 3: Select visible preview DOM cleanly so user can press Ctrl+C / Cmd+C
+      // (Never fall back to raw HTML source text, which WeChat MP cannot parse!)
+      selectPreviewNode();
+      showToast('已全选右侧预览区，请直接按 Ctrl+C (Mac 按 Cmd+C) 复制富文本');
+    }
+
+    async function copyRawHtml() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(lastGeneratedHtml);
+          showToast('已复制全内联 HTML 源码');
+          return;
+        }
+      } catch (e) {
+        // fallback below
+      }
+      const ta = document.createElement('textarea');
+      ta.value = lastGeneratedHtml;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('已复制全内联 HTML 源码');
+    }
+
+    function downloadHtmlFile() {
+      const fullDoc = `<!DOCTYPE html>\n<html lang="zh-CN">\n<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>数字学徒零五 - 公众号排版导出</title></head>\n<body style="margin:0;padding:24px;background:#F3F2EF;">\n${lastGeneratedHtml}\n</body>\n</html>`;
+      const blob = new Blob([fullDoc], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `zero-five-wechat-${Date.now()}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已导出独立 HTML 文件');
+    }
+
+    // ==============================
+    // 10. Event Bindings & Init
+    // ==============================
+    function init() {
+      loadState();
+      const mdInput = document.getElementById('mdInput');
+      mdInput.value = state.markdown;
+
+      renderThemeGrid();
+      syncControlStates();
+      updateAll();
+
+      mdInput.addEventListener('input', () => {
+        state.markdown = mdInput.value;
+        updateAll();
+      });
+
+      // Toolbar snippet buttons
+      document.querySelectorAll('[data-insert]').forEach(btn => {
+        btn.addEventListener('click', () => insertSnippet(btn.dataset.insert));
+      });
+
+      // Import local .md / .markdown / .txt file (button + drag & drop)
+      const mdFileInput = document.getElementById('mdFileInput');
+      const btnImportMd = document.getElementById('btnImportMd');
+      const editorDropZone = document.getElementById('editorDropZone');
+      const dropOverlay = document.getElementById('dropOverlay');
+
+      function importMarkdownFile(file) {
+        if (!file) return;
+        const validExt = /\.(md|markdown|txt)$/i.test(file.name);
+        const validMime = !file.type || file.type.startsWith('text/') || file.type === 'application/octet-stream';
+        if (!validExt && !validMime) {
+          showToast('请选择 .md、.markdown 或 .txt 文本文件');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const content = typeof ev.target.result === 'string' ? ev.target.result : '';
+          mdInput.value = content;
+          state.markdown = content;
+          updateAll();
+          showToast(`已导入：${file.name}`);
+        };
+        reader.onerror = () => {
+          showToast('文件读取失败，请确认文件编码为 UTF-8');
+        };
+        reader.readAsText(file, 'UTF-8');
+      }
+
+      btnImportMd.addEventListener('click', () => {
+        mdFileInput.value = '';
+        mdFileInput.click();
+      });
+
+      mdFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) importMarkdownFile(file);
+      });
+
+      let dragCounter = 0;
+      editorDropZone.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragCounter += 1;
+        dropOverlay.classList.remove('hidden');
+      });
+      editorDropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      editorDropZone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) dropOverlay.classList.add('hidden');
+      });
+      editorDropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragCounter = 0;
+        dropOverlay.classList.add('hidden');
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) importMarkdownFile(file);
+      });
+
+      // Normalize punctuation directly in editor
+      document.getElementById('btnNormalizePunct').addEventListener('click', () => {
+        // Apply line by line while skipping fenced code blocks
+        const lines = mdInput.value.split('\n');
+        let inCode = false;
+        const normalized = lines.map(line => {
+          if (line.trim().startsWith('```')) {
+            inCode = !inCode;
+            return line;
+          }
+          return inCode ? line : normalizeChinesePunctuation(line);
+        }).join('\n');
+        mdInput.value = normalized;
+        state.markdown = normalized;
+        updateAll();
+        showToast('已完成正文全角标点规范化');
+      });
+
+      // Sample switcher
+      document.getElementById('sampleSelect').addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (val === 'modeA') {
+          state.markdown = SAMPLES.modeA;
+          state.themeId = 'zeroFiveEditorial';
+          state.fontFamily = 'sans';
+          state.pillar = '平替与白嫖工程';
+        } else if (val === 'modeB') {
+          state.markdown = SAMPLES.modeB;
+          state.themeId = 'zenSage';
+          state.fontFamily = 'serif';
+          state.pillar = '零五手记';
+        } else if (val === 'clear') {
+          state.markdown = '';
+        }
+        mdInput.value = state.markdown;
+        renderThemeGrid();
+        syncControlStates();
+        updateAll();
+      });
+
+      // View mode toggles
+      document.getElementById('btnViewMobile').addEventListener('click', () => {
+        state.viewMode = 'mobile';
+        syncControlStates();
+        saveState();
+      });
+      document.getElementById('btnViewDesktop').addEventListener('click', () => {
+        state.viewMode = 'desktop';
+        syncControlStates();
+        saveState();
+      });
+      document.getElementById('btnViewHtml').addEventListener('click', () => {
+        state.viewMode = 'html';
+        syncControlStates();
+        saveState();
+      });
+
+      // Toggle settings drawer (desktop)
+      document.getElementById('btnToggleSettings').addEventListener('click', () => {
+        state.showSettings = !state.showSettings;
+        syncControlStates();
+        saveState();
+      });
+
+      // Mobile tab switcher
+      document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.mobileTab = btn.dataset.mobileTab;
+          syncControlStates();
+        });
+      });
+
+      // Typography & Brand Controls
+      document.getElementById('pillarSelect').addEventListener('change', (e) => {
+        state.pillar = e.target.value;
+        updateAll();
+      });
+
+      document.querySelectorAll('.font-opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.fontFamily = btn.dataset.font;
+          syncControlStates();
+          updateAll();
+        });
+      });
+
+      document.querySelectorAll('.size-opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.fontSize = Number(btn.dataset.size);
+          syncControlStates();
+          updateAll();
+        });
+      });
+
+      document.querySelectorAll('.lh-opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.lineHeight = Number(btn.dataset.lh);
+          syncControlStates();
+          updateAll();
+        });
+      });
+
+      ['optAutoNumber', 'optBrandHeader', 'optBrandFooter', 'optFootnotes', 'optAutoPunct'].forEach(id => {
+        const keyMap = {
+          optAutoNumber: 'autoNumber',
+          optBrandHeader: 'brandHeader',
+          optBrandFooter: 'brandFooter',
+          optFootnotes: 'footnotes',
+          optAutoPunct: 'autoPunct'
+        };
+        document.getElementById(id).addEventListener('change', (e) => {
+          state[keyMap[id]] = e.target.checked;
+          updateAll();
+        });
+      });
+
+      document.getElementById('btnResetSettings').addEventListener('click', () => {
+        const currentMd = state.markdown;
+        state = { ...DEFAULT_STATE, markdown: currentMd };
+        renderThemeGrid();
+        syncControlStates();
+        updateAll();
+        showToast('已恢复默认排版配置');
+      });
+
+      // Copy & Export buttons
+      document.getElementById('btnCopyWechat').addEventListener('click', copyForWechat);
+      document.getElementById('btnCopyHtml').addEventListener('click', copyRawHtml);
+      document.getElementById('btnCopySourceInline').addEventListener('click', copyRawHtml);
+      document.getElementById('btnDownloadHtml').addEventListener('click', downloadHtmlFile);
+
+      // Keyboard shortcut: Ctrl/Cmd + Shift + C to copy for WeChat
+      window.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          copyForWechat();
+        }
+      });
+
+      window.addEventListener('resize', applyResponsivePanes);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

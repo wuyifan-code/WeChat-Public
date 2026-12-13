@@ -1,6 +1,6 @@
 export interface CopyOutcome {
   ok: boolean;
-  method: 'clipboard-item' | 'exec-command' | 'failed';
+  method: 'copy-event' | 'clipboard-item' | 'exec-command' | 'failed';
 }
 
 /**
@@ -8,7 +8,30 @@ export interface CopyOutcome {
  * WeChat Official Account Editor (mp.weixin.qq.com) retains exact formatting.
  */
 export async function copyHtmlToWeChat(html: string, plainText: string): Promise<CopyOutcome> {
-  // Primary: Modern Async Clipboard API with both text/html and text/plain MIME types
+  // Strategy 1: Native copy-event interception (most reliable in iframes & WeChat MP editor)
+  if (typeof document !== 'undefined') {
+    let intercepted = false;
+    const onCopy = (e: ClipboardEvent) => {
+      if (e.clipboardData) {
+        e.preventDefault();
+        e.clipboardData.setData('text/html', html);
+        e.clipboardData.setData('text/plain', plainText);
+        intercepted = true;
+      }
+    };
+    try {
+      document.addEventListener('copy', onCopy);
+      const ok = document.execCommand('copy');
+      document.removeEventListener('copy', onCopy);
+      if (ok && intercepted) {
+        return { ok: true, method: 'copy-event' };
+      }
+    } catch {
+      document.removeEventListener('copy', onCopy);
+    }
+  }
+
+  // Strategy 2: Modern Async Clipboard API with both text/html and text/plain MIME types
   if (
     typeof navigator !== 'undefined' &&
     navigator.clipboard &&
@@ -26,11 +49,11 @@ export async function copyHtmlToWeChat(html: string, plainText: string): Promise
       ]);
       return { ok: true, method: 'clipboard-item' };
     } catch {
-      // Fall through to execCommand DOM selection fallback (common inside restricted iframes)
+      // Fall through to offscreen DOM selection fallback
     }
   }
 
-  // Fallback: Offscreen rich-text DOM container + document.execCommand('copy')
+  // Strategy 3: Offscreen rich-text DOM container + document.execCommand('copy')
   try {
     const container = document.createElement('div');
     container.setAttribute('contenteditable', 'true');

@@ -95,8 +95,10 @@ function makeExcerpt(text: string, maxLen = 28): string {
 function isSkippableBlockLine(trimmed: string): boolean {
   if (!trimmed) return true;
   if (/^#{1,6}\s+/.test(trimmed)) return true;
+  if (/^:::/.test(trimmed)) return true;
   if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) return true;
   if (/^!\[.*\]\(.*\)$/.test(trimmed)) return true;
+  if (/^!\[\[.*\]\]$/.test(trimmed)) return true;
   if (/^\|.*\|$/.test(trimmed)) return true;
   if (/^([-*+]|\d+[.)])\s+/.test(trimmed)) return true;
   return false;
@@ -127,6 +129,7 @@ export function analyzeTypographyAdvice(
   const lines = normalized.split('\n');
   const paragraphs: ParsedParagraph[] = [];
   let inCodeFence = false;
+  let inComment = false;
   let subheadingCount = 0;
 
   let offset = 0;
@@ -165,6 +168,16 @@ export function analyzeTypographyAdvice(
     }
 
     if (inCodeFence) {
+      continue;
+    }
+
+    if (trimmed.startsWith('<!--')) {
+      flushParagraph();
+      if (!trimmed.includes('-->')) inComment = true;
+      continue;
+    }
+    if (inComment) {
+      if (trimmed.includes('-->')) inComment = false;
       continue;
     }
 

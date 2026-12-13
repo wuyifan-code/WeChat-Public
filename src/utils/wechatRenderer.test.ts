@@ -127,3 +127,52 @@ test('computes article statistics and extracts H1 title accurately', () => {
   assert.equal(stats.headingCount, 1);
   assert.equal(stats.readingMinutes, 1);
 });
+
+test('renders extended callouts (intro, quote, tip, prompt), underline highlights, Obsidian images, and auto-numbered H2s with zero <div> compliance', () => {
+  const md = [
+    ':::intro',
+    '这是一份==核心高亮==导语,自动规范标点.',
+    ':::',
+    '',
+    '## 1. 第一章节',
+    '',
+    '<!-- 内部注释不渲染 -->',
+    '',
+    '![[demo-shot.png]]',
+    '',
+    ':::tip',
+    '**排坑提醒**：保持全内联写法。',
+    ':::',
+    '',
+    ':::prompt 提示词 · PROMPT',
+    '第一行提示词内容。',
+    ':::',
+    '',
+    ':::quote',
+    '工具的终点是把注意力还给思考本身。',
+    ':::',
+  ].join('\n');
+
+  const result = renderMarkdownToWeChatHtml(md, {
+    ...DEFAULT_TYPOGRAPHY_SETTINGS,
+    themeId: 'teal-journal',
+    accentColor: '#0F766E',
+    autoNumberHeadings: true,
+    autoNormalizePunctuation: true,
+  });
+
+  assert.equal(result.audit.ok, true);
+  assert.equal(result.audit.zeroDivs, true);
+  assert.equal(result.audit.zeroStyleTags, true);
+  assert.match(result.html, /TL;DR · 核心导语/);
+  assert.match(result.html, /border-bottom: 2px solid #99F6E4/);
+  assert.match(result.html, /导语，自动规范标点。/);
+  assert.match(result.html, />01<\/span>.*第一章节/);
+  assert.equal(result.html.includes('内部注释不渲染'), false);
+  assert.match(result.html, /配图占位：demo-shot\.png/);
+  assert.match(result.html, /data-callout="tip"/);
+  assert.match(result.html, /data-callout="prompt"/);
+  assert.match(result.html, /上下滑动查看全文/);
+  assert.match(result.html, /data-callout="quote"/);
+});
+

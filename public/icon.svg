@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="墨简排版">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#09C966" />
+      <stop offset="100%" stop-color="#059B4D" />
+    </linearGradient>
+    <linearGradient id="paper" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F4FBF7" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <!-- Crisp editorial sheet inside safe area -->
+  <rect x="112" y="96" width="288" height="320" rx="40" fill="url(#paper)" />
+  <!-- Header accent rule -->
+  <rect x="156" y="152" width="112" height="22" rx="11" fill="#07C160" />
+  <!-- Editorial typography lines -->
+  <rect x="156" y="204" width="200" height="18" rx="9" fill="#18181B" />
+  <rect x="156" y="246" width="180" height="16" rx="8" fill="#52525B" />
+  <rect x="156" y="286" width="144" height="16" rx="8" fill="#A1A1AA" />
+  <!-- Minimal ink seal mark -->
+  <rect x="156" y="332" width="68" height="38" rx="10" fill="#18181B" />
+  <circle cx="190" cy="351" r="8" fill="#07C160" />
+  <!-- Precision nib accent -->
+  <path d="M312 316 L356 272 L374 290 L330 334 L302 344 Z" fill="#07C160" />
+</svg>

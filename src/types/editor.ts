@@ -1,8 +1,12 @@
 export type ThemeId =
   | 'wechat-classic'
+  | 'teal-journal'
+  | 'paper-editorial'
+  | 'cool-blue'
   | 'editorial-serif'
   | 'tech-minimal'
   | 'warm-essay'
+  | 'zen-sage'
   | 'business-insight'
   | 'noir-gold';
 
@@ -19,7 +23,10 @@ export type HeadingStylePreset =
   | 'numbered-block'
   | 'minimal-dot'
   | 'noir-frame'
-  | 'left-bar';
+  | 'left-bar'
+  | 'serif-rule'
+  | 'clean-blue'
+  | 'editorial-section';
 
 export interface WeChatTheme {
   id: ThemeId;
@@ -29,10 +36,16 @@ export interface WeChatTheme {
   defaultAccent: string;
   textColor: string;
   mutedColor: string;
+  strongColor?: string;
+  paperBg?: string;
+  surfaceBg?: string;
+  underlineColor?: string;
   quoteBg: string;
   quoteBorder: string;
   codeBg: string;
   codeText: string;
+  inlineCodeBg?: string;
+  inlineCodeColor?: string;
   tableHeaderBg: string;
   headingStyle: HeadingStylePreset;
   defaultFontFamily: FontFamilyPreset;
@@ -54,6 +67,8 @@ export interface TypographySettings {
   macCodeHeader: boolean;
   showImageCaptions: boolean;
   stripLeadingH1: boolean;
+  autoNumberHeadings: boolean;
+  autoNormalizePunctuation: boolean;
   headingStyle?: HeadingStylePreset;
   paperBg?: string;
   quoteBg?: string;
@@ -94,9 +109,18 @@ export interface ArticleStats {
   headingCount: number;
 }
 
+export interface WeChatComplianceAudit {
+  ok: boolean;
+  issues: string[];
+  zeroDivs: boolean;
+  zeroStyleTags: boolean;
+  zeroCssVars: boolean;
+}
+
 export interface RenderResult {
   html: string;
   footnotes: Array<{ index: number; label: string; url: string }>;
   imageCount: number;
   linkCount: number;
+  audit: WeChatComplianceAudit;
 }
